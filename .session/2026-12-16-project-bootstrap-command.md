@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-16-project-bootstrap-command
 title: One command to bootstrap a new repo into a workspace (project new)
-status: active
+status: complete
 status_reason: null
 created: 2026-12-16
 repos:
@@ -152,9 +152,18 @@ runs:
   - date: 2026-12-16
     surface: claude-code-ide@cranston-llm
     model: claude-opus-5-5
-    summary: in progress
-    commits: []
-outcome: null
+    summary: >-
+      Built dev-standards project new (python + ops), the verified workspace.yaml
+      insert, ops scaffold, ADR-0002; PROJECTS_DIR override in setup-project.sh;
+      workspace new starts on main and leaves develop checked out. 241 tests;
+      C1-C7 pass, including a dry run against ~/workspaces/llm-infra.
+    commits: [dev-standards@cb7e947, dev-standards@02561d1]
+outcome:
+  status: met
+  note: >-
+    All nine session steps done and C1-C7 pass. Nothing pushed; merging
+    feature/project-new-command is a human action. The llm-stack AGENTS.md
+    damage (F5/T1) is left for a session in that repo.
 decisions:
   - id: D1
     text: Build a reusable dev-standards command so every new project is bootstrapped the same way (repo, GitHub, registry, workspace, first session).
