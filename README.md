@@ -3,6 +3,7 @@
 Centralized Python project scaffolding and Claude Code collaboration standards
 for the graph analytics ecosystem. Provides:
 
+- **`dev-standards project new`** — one command from nothing to a pushed, registered repo in a workspace with a first session file (Python or ops base)
 - **`setup-project.sh`** — scaffold a new Python project (repo, venv, structure, `AGENTS.md`)
 - **`refresh-dev-standards.sh`** — pull updated standards into an existing project's `AGENTS.md` (and self-migrate legacy `claude.md` projects on first run)
 - **`claude/`** — modular `AGENTS.md` content (base + project-type modules)
@@ -32,6 +33,71 @@ Then reload:
 ```sh
 source ~/.bashrc
 ```
+
+---
+
+## Bootstrapping a New Project (`project new`)
+
+`dev-standards project new` takes a new project from nothing to a repo that is pushed to
+GitHub, registered in the hub, part of a workspace, and has a draft first session file. It
+is the recommended way to start a project; the sections below describe the pieces it chains.
+
+```sh
+# Preferred: an ops repo added to an existing workspace
+uv run dev-standards project new llm-stack --base ops --modules infra-ops \
+    --purpose "Local LLM serving on cranston-llm." \
+    --workspace ~/workspaces/llm-infra --dry-run        # show the plan, change nothing
+uv run dev-standards project new llm-stack --base ops --modules infra-ops \
+    --purpose "Local LLM serving on cranston-llm." \
+    --workspace ~/workspaces/llm-infra
+
+# A python repo in a new workspace that shares a sibling's graph and credentials
+uv run dev-standards project new graph-tool --base python --modules neo4j \
+    --purpose "Export X as a property graph." \
+    --new-workspace ~/workspaces/graph-tool \
+    --graph-from ~/workspaces/lifeos-jobs --env-from ~/workspaces/lifeos-jobs
+
+# Fallback (venv activated)
+dev-standards project new graph-tool --base python --purpose "..." --workspace ~/workspaces/x
+```
+
+It runs five steps in order. Each checks first whether its work is already done, so after
+a failure you fix the cause and run the same command again; a finished project re-runs as a
+no-op.
+
+| Step | Skipped when | Otherwise |
+|---|---|---|
+| github | `gh repo view OWNER/NAME` succeeds | `gh repo create OWNER/NAME --private` (empty; `--public` to opt out) |
+| scaffold | `<repos_root>/NAME` has `.git` and `AGENTS.md` | **ops**: native scaffold (base-ops layout, `AGENTS.md` rendered by `refresh-dev-standards.sh` from this checkout, README / ARCHITECTURE stubs, `.gitignore`, `.env.example`), commit on `main`, `develop` created, both pushed. **python**: `setup-project.sh` with `PROJECTS_DIR=<repos_root>` |
+| registry | the hub link exists and the file is valid | write `<name>_registry.yaml` from `--purpose` (`--generate-registry` uses the LLM), commit and push on `develop`, link it into the hub, rebuild the rollup |
+| workspace | the repo is already in `workspace.yaml` | **existing**: insert `- name: NAME` under `repos:` keeping every comment, render, check, commit. **new**: write `workspace.yaml`, `workspace new`, copy `.env` only with `--env-from` |
+| session | `.session/*-<topic>.md` exists in the workspace | copy the workspace's `_template.md` to `<today>-NAME-kickoff.md` (`--session-topic` to change), fill the frontmatter (workspace primary, repo secondary, `draft`), `session-lint`, commit |
+
+Notes:
+
+- Before a step changes anything outside the new repo (GitHub, the registry hub, an
+  existing workspace) the command prints the plan and asks. `--yes` skips the question;
+  without a terminal and without `--yes` it stops. `--dry-run` runs no commands at all,
+  not even `gh repo view`.
+- Commits into the repo and the workspace happen only on `develop` or a `feature/*` branch.
+  On any other branch the change is left in the working tree with a warning. Only the new
+  repo is pushed; workspace commits stay local.
+- If `workspace.yaml` has an unusual layout (flow-style `repos: [...]`, comments between
+  items), nothing is written: the command prints the line to add plus the render/check
+  commands and ends with `status=partial`.
+- `.env` contents are never printed or logged. `--yes` does not copy credentials; only
+  `--env-from PATH` does (mode 600).
+- The GitHub owner is `--owner`, else `$DEV_STANDARDS_GITHUB_OWNER`, else `gh`'s login.
+  `repos_root` comes from the target workspace, else `--repos-root`, else `--graph-from`'s,
+  else the folder that holds this checkout.
+- A registry file written from `--purpose` has no `generated_from` hash, so the next weekly
+  `registry refresh` replaces it with an LLM-generated entry from the repo's docs.
+- Adopting existing files into the new repo is out of scope: the target folder must not
+  exist or be empty.
+
+The last stderr line is a plain summary for log readers:
+`SUMMARY project=NAME base=ops steps_done=4 steps_skipped=1 steps_would_do=0 steps_manual=0 status=ok`
+(`status` is `ok`, `partial`, `dry_run`, `aborted` or `failed`).
 
 ---
 
@@ -77,6 +143,10 @@ Each selected module is fetched from this repo and composed into the project's `
 alongside a base (see [Bases](#bases-python-and-ops)).
 
 ### What Gets Created
+
+The project goes in `~/Projects/<project-name>` unless `PROJECTS_DIR` is set in the
+environment (`project new` sets it to the workspace's `repos_root`). The venv goes in
+`~/python-venvs/<package>_env`.
 
 ```
 <project-name>/
@@ -211,8 +281,9 @@ The commands need a dev-standards checkout installed editable
    (default `neo4j`, the only one on Community Edition); a lifeos-neo4j profile name such as
    `lifeos-kg` goes in `graph.profile`, which only appears in the rules text.
 2. `dev-standards workspace new <path> --from workspace.yaml` validates the yaml (every repo
-   directory must exist), then creates the folder, runs `git init`, renders everything
-   (including the `.session/` scaffold), and makes the first commit (`--no-commit` to skip it).
+   directory must exist), then creates the folder, runs `git init` on `main`, renders
+   everything (including the `.session/` scaffold), makes the first commit, and checks out a
+   new `develop` branch (`--no-commit` skips the commit and the branch).
 3. Copy `.env.example` to `.env` and fill in the Neo4j credentials. `.env` is gitignored.
 4. Start Claude Code in the workspace folder. `.mcp.json` launches the pinned Neo4j MCP server
    with `NEO4J_MCP_READ_ONLY=true`, and `.claude/settings.json` denies its `write-cypher` tool.
@@ -225,7 +296,10 @@ next render. Connection details (`NEO4J_MCP_URI`, `_USERNAME`, `_PASSWORD`) belo
 
 ### Adding a repo
 
-Edit `workspace.yaml` (add an entry under `repos:`), then run `dev-standards workspace render`.
+For a new repo, `dev-standards project new NAME ... --workspace <path>` does this for you
+(see [Bootstrapping a New Project](#bootstrapping-a-new-project-project-new)). For an
+existing repo, edit `workspace.yaml` (add an entry under `repos:`), then run
+`dev-standards workspace render`.
 The repo map in `AGENTS.md` and `permissions.additionalDirectories` in
 `.claude/settings.local.json` update; nothing else needs touching. `check` exits non-zero
 when the rendered files have drifted from the yaml, so it is safe to run in CI or by hand.
@@ -361,9 +435,10 @@ uv run session-schema export --out schemas/   # regenerate the JSON Schemas afte
 ```
 dev-standards/
 ├── dev_standards/
-│   ├── main.py              # typer app; `workspace` and `registry` sub-apps are registered here
+│   ├── main.py              # typer app; `workspace`, `registry`, `bases`, `project` sub-apps
 │   ├── workspace/           # `dev-standards workspace` new / render / check
 │   ├── registry/            # `dev-standards registry` generate / add / refresh / rollup / check
+│   ├── project/             # `dev-standards project new` (bootstrap a repo into a workspace)
 │   └── session_schema/      # `session-lint` and `session-schema export`
 ├── schemas/                 # generated session-{header,ledger}.v1.schema.json (committed)
 ├── docs/

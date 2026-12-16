@@ -3,8 +3,9 @@
 dev-standards is a scaffolding and standards repo. Its original deliverables are two bash
 scripts plus modular `AGENTS.md` content (`claude/`); the `workspace` module adds a Python
 CLI that scaffolds multi-repo Claude Code workspaces from the same fragment library, the
-`registry` module generates per-repo registry files, and `session_schema` defines and lints
-the `.session/` file format (see ADR-0001).
+`registry` module generates per-repo registry files, `session_schema` defines and lints
+the `.session/` file format (see ADR-0001), and `project new` chains all of them into one
+bootstrap command (see ADR-0002).
 
 ## Overview
 
@@ -36,6 +37,23 @@ existing AGENTS.md, settings.local.json ──┘ (read, to preserve)      ├�
 `render` and `check` are built on the same plan, so a render followed by a check cannot
 disagree, and a second render is a no-op.
 
+## Data Flow (project new)
+
+```
+cli.new ─▶ _build_options (validate args, resolve repos_root / hub / fragments)
+        ─▶ plan pass:  every step with dry_run=True  ─▶ print plan ─▶ confirm outward steps
+        ─▶ run pass:   step_github ─▶ step_scaffold ─▶ step_registry ─▶ step_workspace ─▶ step_session
+                          gh            ops: native files     RepoEntry from    existing: add_repo text
+                                         + refresh-dev-       --purpose, commit  insert, render, check
+                                         standards.sh         link_repo,         new: create_workspace
+                                        python:               write_rollup       (+ .env with --env-from)
+                                         setup-project.sh
+```
+
+Each step returns `done | skipped | would-do | manual` and checks its own done-state first,
+so the run pass after a failure resumes where it stopped. In a dry run `Runner.run` refuses
+to start any process; the plan pass of a real run may make read-only `gh` queries.
+
 ## Data Flow (session files)
 
 ```
@@ -48,16 +66,20 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 
 | Component | Responsibility | Key Logic |
 |:---|:---|:---|
-| `scripts/setup-project.sh` | Scaffold a new project | Fetch base + modules, write `AGENTS.md`, create `.session/` |
+| `scripts/setup-project.sh` | Scaffold a new Python project | Fetch base + modules, write `AGENTS.md`, create `.session/`; `PROJECTS_DIR` overridable from the environment |
 | `scripts/refresh-dev-standards.sh` | Update a project's `AGENTS.md` and `.session/` scaffold | Header's `base` / `base:<name>` picks the base file; split on `## Project-Specific`; legacy `claude.md` migration; templates fetched before any write, replaced if different; `index.md` / `archive/` created only if missing |
 | `claude/` | Fragment library | Built `base.md` / `base-ops.md`, their `base-src/` sources, `modules/*.md`, session and ADR templates |
 | `dev_standards/bases.py` | Build the bases | `base-src/<name>.md` + `common.md` → `base.md` (python) or `base-<name>.md`; `bases build` / `bases check`; `base_filename()` is the one name→file map (mirrored by the refresh script) |
-| `dev_standards/main.py` | CLI entry point | Typer app; registers the `workspace`, `registry` and `bases` sub-apps (`session-lint` / `session-schema` are separate console scripts) |
+| `dev_standards/main.py` | CLI entry point | Typer app; registers the `workspace`, `registry`, `bases` and `project` sub-apps (`session-lint` / `session-schema` are separate console scripts) |
 | `workspace/models.py` | Validate `workspace.yaml` | Pydantic; absolute `repos_root`, optional `graph` (required when a Neo4j MCP server is listed), `standards.base` (default `python`), `graph.database` (default `neo4j`) vs. informational `graph.profile`, `allow_writes` needs `read_only: false`, repo dirs exist, pinned MCP version; `KNOWN_SERVERS` env/tool contract |
 | `workspace/fragments.py` | Compose standards | Resolve `claude/` (option → `$DEV_STANDARDS_CLAUDE_DIR` → checkout); selected base + modules; workspace rules (Graph access section only when `graph` is set) |
 | `workspace/registry.py` | Repo descriptions | `<repo>_registry.yaml` then aggregate `registry.yaml`, field `purpose` |
 | `workspace/render.py` | Desired-state engine | Pure plan; marker-region merge; `settings.json` / `settings.local.json` merges; `.session/` scaffold (templates owned, ADR index + archive create-only); plan → apply / diff |
-| `workspace/cli.py` | `workspace new/render/check` | `new` validates first, then git init, render, commit |
+| `workspace/cli.py` | `workspace new/render/check` | `new` validates first, then `create_workspace`: git init on `main`, render, commit, check out `develop` |
+| `project/cli.py` | `project new` | Validates arguments; plan pass (dry run) then confirmation for GitHub / hub / existing-workspace changes (`--yes` skips); run pass stops at the first failed step; plain `SUMMARY` log line |
+| `project/steps.py` | The five bootstrap steps | Done-state check first (D6); `Runner.run` never executes in a dry run; commits only on `develop` / `feature/*`; ops scaffold reuses `refresh-dev-standards.sh` with `DEV_STANDARDS_RAW=file://…` (D7); python delegates to `setup-project.sh` with `PROJECTS_DIR` |
+| `project/ops_scaffold.py` | Ops repo file contents | `AGENTS.md` header stub + Project-Specific seed, README Quick Start, ARCHITECTURE component table (Component \| Host \| Responsibility), `.gitignore`, `.env.example` |
+| `project/yaml_edit.py` | Add a repo to `workspace.yaml` | Line-anchored insert after the last `repos:` item; verified by parsing old and new (only the new repo may differ); `None` = fall back to printing the snippet (D11) |
 | `registry/models.py` | Registry file schema | Pydantic `RepoEntry` (`repo`, `purpose` required); lenient list coercion; deterministic YAML |
 | `registry/generate.py` | Produce one repo's registry file | Prompt on stdin to an LLM CLI run from an empty temp dir; validate before write; `generated_from` hash skips unchanged repos |
 | `registry/hub.py` | Machine-local hub | One symlink per repo in `~/.repository_registry/`; generated `registry.yaml` rollup; conflict guards |
@@ -76,6 +98,7 @@ dev-standards/
 │   ├── main.py
 │   ├── workspace/           # models, fragments, registry (consumer), render, cli
 │   ├── registry/            # models, generate, hub, cli (the producer side)
+│   ├── project/             # cli, steps, ops_scaffold, yaml_edit (`project new`)
 │   └── session_schema/      # models, parse, lint, export, cli
 ├── schemas/                 # generated session JSON Schemas (committed, drift-tested)
 ├── claude/                  # fragment library (base, modules/, templates)

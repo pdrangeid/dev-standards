@@ -457,10 +457,12 @@ ecosystem. Primary deliverables are two bash scripts and a set of modular AGENTS
 - `dev_standards/workspace/` + `dev-standards workspace new|render|check` — Python CLI that scaffolds and maintains multi-repo Claude Code workspaces from a `workspace.yaml` (see README `## Multi-Repo Workspaces`)
 - `dev_standards/registry/` + `dev-standards registry generate|add|refresh|rollup|check` — generates each repo's `<repo>_registry.yaml` via an LLM CLI and maintains the machine-local `~/.repository_registry/` hub; schema in `docs/registry-schema.md`, consumed by `workspace/registry.py` (see README `## Repo Registry`)
 - `dev_standards/session_schema/` + `session-lint` / `session-schema export` — Pydantic model for session-file frontmatter + `## Ledger` block, the linter, and the committed `schemas/session-{header,ledger}.v1.schema.json` (see ADR-0001)
+- `dev_standards/project/` + `dev-standards project new` — bootstraps a new repo end to end (GitHub, scaffold, registry, workspace, first session file) for the python or ops base; see ADR-0002 and README `## Bootstrapping a New Project`
 
-The bash scripts remain the canonical mechanism for project `AGENTS.md`. The Python package is
-otherwise a scaffold-generated stub; the `workspace`, `registry` and `session_schema` modules are its real
-functionality and are additive — they do not replace or wrap the scripts.
+The bash scripts remain the canonical mechanism for rendering and refreshing a project's `AGENTS.md`.
+The `workspace`, `registry` and `session_schema` modules are additive; `project new` is the front door
+that orchestrates them and runs the scripts as subprocesses (ADR-0002). It never composes `AGENTS.md`
+itself, and `setup-project.sh` stays Python-only.
 
 ### Key Patterns
 
@@ -473,6 +475,7 @@ functionality and are additive — they do not replace or wrap the scripts.
 - Registry: an LLM only *describes* a repo (prompt on stdin, run from an empty temp dir); Python validates and writes. Idempotency is a `generated_from` source-doc hash, not LLM determinism, so unchanged repos cost no LLM call. The workspace consumer contract in `workspace/registry.py` (per-repo dict with `purpose`, aggregate list of `{repo, purpose}`) is locked; the hub needs no consumer changes because symlinks resolve transparently
 - Workspaces: `workspace.yaml` is the source of truth; `render`/`check` share one desired-state plan (`workspace/render.py`), so re-render is idempotent and drift reporting matches render. `render` is a workspace's `refresh`: it also syncs the `.session/` scaffold with the same rules as `refresh-dev-standards.sh`. A hand edit to a generated file is a missing yaml option; add the option instead (that is how `graph.profile`, `graph.allow_writes` and the `settings.json` merge came about). `graph.database` is the Neo4j database the MCP server opens (`neo4j` on CE), never a lifeos-neo4j profile name. The workspace `AGENTS.md` is marker-delimited (`<!-- BEGIN/END GENERATED: name -->`), reads the same `claude/` fragments from a local editable checkout, and must not be run through `refresh-dev-standards.sh`. `claude/modules/workspace.md` is deliberately absent from `setup-project.sh`'s module menu
 - Session schema: the Pydantic models are the source of truth; `schemas/*.json` are generated (`uv run session-schema export --out schemas/`) and `tests/test_schema_drift.py` fails if they're stale — regenerate and commit both after any model change. Parsing locates blocks with a fence-aware line scan, then `yaml.safe_load`; a schema change means `schema_version: 2` and new files, never an edit to v1
+- `project new`: every step checks its own done-state first, so re-running resumes and a finished project is a no-op. `Runner.run` refuses to start a process in a dry run (the plan pass of a real run may make read-only `gh` queries). Commits land only on `develop` / `feature/*`; only the new repo is pushed. Workspace YAML edits are the verified line insert in `project/yaml_edit.py` (D11); a second kind of edit means switching to ruamel.yaml, not more regexes. `workspace new` now starts on `main` and leaves `develop` checked out
 - Both scripts default `DEV_STANDARDS_RAW` to the `develop` branch — intentional for now so consumers get in-flight standards updates before they're merged to `main`. It can be overridden from the environment (any branch URL, or `file://…/claude` for a local checkout, which `tests/test_refresh_script.py` uses); no `--branch` flag exists yet (see Recommendations)
 
 ### Technical Debt
@@ -493,7 +496,11 @@ functionality and are additive — they do not replace or wrap the scripts.
 - `lifeos-mcp/lifeos_mcp/services/strategic_review.py` `_PROJECT_CONTEXT_CYPHER` matches the project doc by `toLower(claude.name) = 'claude.md'`; once the migrated repos are committed and re-ingested the graph holds `AGENTS.md`, so `claudeContent` goes null for every migrated project. Fix belongs in `lifeos-mcp` (match `agents.md`, falling back to `claude.md`)
 - Workspaces are only as current as their last `dev-standards workspace render`; nothing re-renders `~/workspaces/*` after dev-standards changes (the same pull model as `refresh-dev-standards.sh`)
 - Nothing enforces `session-lint` at close (no pre-commit hook or CI); adherence relies on the Closing a Session step
-- `setup-project.sh` scaffolds Python projects only: it has no `--base` flag and always writes a plain `base` header. A new ops repo is hand-started (an `AGENTS.md` with a `base:ops` header and a `## Project-Specific` heading, then refresh). Also logged as infra-dirthaven's T3
+- `setup-project.sh` scaffolds Python projects only, by design (ADR-0002); ops repos are scaffolded by `dev-standards project new --base ops`. Run directly, the script still defaults to `~/Projects` (set `PROJECTS_DIR` to match a workspace's `repos_root`)
+- The ops layout is described twice: `claude/base-src/ops.md` (text) and `dev_standards/project/ops_scaffold.py` (files). Nothing checks that they agree
+- A registry file written by `project new` from `--purpose` has no `generated_from` hash, so the next `registry refresh` regenerates it through the LLM. Intended (the repo's docs are richer by then), but it means `--purpose` is a seed, not a pinned value
+- `tests/test_project_cli.py` fakes `setup-project.sh` for the python path; the real script was compared by hand once (session check C5). Same gap as Next Step 5
+- `llm-stack/AGENTS.md` (other repo) lost its whole ops base and its `## Project-Specific` heading in its first commit `a9c472b` (line 2 is a truncated `<!-- Do not edit above ## Project-Specific` comment), so `refresh-dev-standards.sh` would abort there. Needs a hand repair in llm-stack: restore the heading, then refresh
 - An old checkout of `refresh-dev-standards.sh` (before `base:<name>` support) still parses a `base:ops` header's modules but fetches `base.md` and rewrites the header to plain `base`, silently moving the repo back to the Python base. Pull dev-standards before refreshing an ops repo
 - `claude/modules/infra-ops.md`'s Pi-hole v6 details (`pihole.toml`, `pihole-FTL --config`) were written from knowledge, not checked against a live v6 host; the module tells agents to confirm with `pihole -v` / `pihole -h` first
 
@@ -507,7 +514,7 @@ functionality and are additive — they do not replace or wrap the scripts.
 6. **Verify AGENTS.md auto-discovery** in Cursor/Windsurf/Cline/Codex before creating any tool-specific bridge file beyond `CLAUDE.md` — deferred from the `AGENTS.md` migration session, still unverified
 7. **Convert legacy `[topic]-baseline.md` specs to ADRs** per downstream project, when convenient — deliberately not done in the ADR adoption session
 8. **Move infra-dirthaven onto the ops base** (on the user's machine, after pulling `develop`): set the repo's `AGENTS.md` header to `base:ops + modules[infra-ops]` and refresh; set the workspace's `standards` to `{base: ops, modules: [infra-ops]}`, drop its `graph:` section, `workspace render`, `workspace check`. Then hand-clean the Python leftovers in its README / ARCHITECTURE / Project-Specific
-9. **Give `setup-project.sh` a `--base ops`** path that skips the Python scaffold (pyproject, package dir, venv) and writes the ops layout (see Technical Debt)
+9. **Repair `llm-stack/AGENTS.md`** (see Technical Debt), then run `project new` for the next real project and compare with the 2026-12-16 dry-run plan
 
 ### Architectural Notes
 
