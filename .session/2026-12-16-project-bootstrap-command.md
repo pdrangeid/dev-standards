@@ -100,6 +100,7 @@ dev-standards project new NAME
     (--workspace PATH | --new-workspace PATH [--graph-from PATH])
     [--session-topic TOPIC]      # first session file id suffix (default: NAME-kickoff)
     [--package NAME]             # python base only; passed to setup-project.sh
+    [--env-from PATH]            # new workspace only: copy that workspace's .env (D9)
     [--public] [--no-github] [--generate-registry]
     [--dry-run] [--yes] [--debug]
 ```
@@ -108,10 +109,10 @@ Each step checks first whether it is already done, so a re-run resumes:
 
 | Step | Already done when | Action |
 |---|---|---|
-| scaffold | `repos_root/NAME/.git` exists with `AGENTS.md` | ops: native scaffold. python: `setup-project.sh` (needs the remote first; see step ordering, Q6) |
-| github | `gh repo view OWNER/NAME` succeeds | `gh repo create --private --source --remote origin`, push `main` + `develop` |
+| github (first, D10) | `gh repo view OWNER/NAME` succeeds | `gh repo create OWNER/NAME --private` (empty) |
+| scaffold | `repos_root/NAME/.git` exists with `AGENTS.md` | ops: native scaffold, then push `main` + `develop`. python: `setup-project.sh … <url>` |
 | registry | hub link exists and `registry check` is clean | write `<name>_registry.yaml` from `--purpose`, commit, `registry add --no-generate` |
-| workspace | repo is in `workspace.yaml` | existing: add the repo, `render`, `check`, commit. new: write `workspace.yaml` from `project-templates/workspace.yaml.template`, `workspace new`, offer `.env` (Q4) |
+| workspace | repo is in `workspace.yaml` | existing: `add_repo` insert (D11), `render`, `check`, commit. new: write `workspace.yaml` from `project-templates/workspace.yaml.template`, `workspace new`, `.env` copy only with `--env-from` (D9) |
 | session | `.session/<date>-<topic>.md` exists | copy `_template.md`, fill the frontmatter (workspace primary, repo secondary, `status: draft`), `session-lint` |
 
 Final stderr line: `SUMMARY project=NAME base=… steps_done=… steps_skipped=… status=ok`.
@@ -121,24 +122,27 @@ Final stderr line: `SUMMARY project=NAME base=… steps_done=… steps_skipped=�
 1. Read `AGENTS.md`, `dev_standards/workspace/cli.py`, `dev_standards/registry/cli.py`,
    `scripts/setup-project.sh` (Phase 1 and 3.5) and `project-templates/workspace.yaml.template`.
    Branch `feature/project-new-command` off `develop`.
-2. Get answers to Q1–Q6 from the user before writing code. Record each as a decision
-   with `answers: ["#Qn"]`.
+2. Design questions Q1–Q4 and Q6 are answered (D7–D11); Q5 (adopting existing files) is
+   deferred and out of scope. Re-confirm D3–D6 (proposed) with the user before writing code.
 3. Add a `project` Typer sub-app (`dev_standards/project/{cli,steps,ops_scaffold}.py`) and
    register it in `main.py`. Each step is a function returning `done | skipped | would-do`
    that never shells out in dry-run.
-4. Ops scaffold: generate the `base-ops.md` layout, an `AGENTS.md` header stub plus refresh
-   (reuse the script with `DEV_STANDARDS_RAW=file://…`, or port the refresh logic per Q1),
+4. Workspace YAML edit per D11: a pure function `add_repo(text, name) -> str | None`
+   (None = fall back to the snippet), unit-tested on the template, both live workspace.yaml
+   shapes (including trailing-whitespace lines), flow style, and a missing `repos:` key.
+5. Ops scaffold: generate the `base-ops.md` layout, an `AGENTS.md` header stub plus refresh
+   (reuse refresh-dev-standards.sh with `DEV_STANDARDS_RAW=file://…`, D7),
    README with a Quick Start stub, ARCHITECTURE with the component table, and the
    `.gitignore` / `.env.example`. Commit on `main`, create `develop`.
-5. GitHub, registry, workspace and session steps as in the table. Workspace YAML edits
-   follow Q2.
-6. Tests (`tests/test_project_cli.py`): run end to end in `tmp_path` with `--no-github`
+6. GitHub, registry, workspace and session steps as in the table. Workspace YAML edits
+   follow D11.
+7. Tests (`tests/test_project_cli.py`): run end to end in `tmp_path` with `--no-github`
    and a fake `gh` on `PATH` for the github step; check idempotency, dry-run purity, and
    that the output passes `workspace check` and `session-lint`.
-7. Docs: README Quick Start, ARCHITECTURE component table, and the AGENTS.md Next Steps
+8. Docs: README Quick Start, ARCHITECTURE component table, and the AGENTS.md Next Steps
    (retire #9, update the "Python only" debt line). Consider an ADR if D1 or D2 changes
    how `setup-project.sh` is positioned.
-8. Dogfood: run `--dry-run` for a throwaway name against `~/workspaces/llm-infra` and
+9. Dogfood: run `--dry-run` for a throwaway name against `~/workspaces/llm-infra` and
    compare its plan with the manual llm-stack sequence above.
 
 ## Ledger
@@ -172,27 +176,61 @@ decisions:
     text: Every step checks its done-state first, so a re-run resumes after a failure and a full re-run is a no-op.
     status: proposed
     origin: agent
+  - id: D7
+    text: The ops scaffold reuses refresh-dev-standards.sh (subprocess, DEV_STANDARDS_RAW=file://<checkout>/claude) instead of porting the fragment fetch to Python.
+    status: accepted
+    origin: user
+    answers: ["#Q1"]
+  - id: D8
+    text: project new supports both adding the repo to an existing workspace (--workspace) and creating a new one (--new-workspace).
+    status: accepted
+    origin: user
+    answers: ["#Q3"]
+  - id: D9
+    text: For a new workspace with a graph, offer to copy .env from a sibling workspace the user names (install -m 600; contents never printed or logged). --yes does not imply consent; the copy needs explicit --env-from PATH.
+    status: accepted
+    origin: user
+    answers: ["#Q4"]
+  - id: D10
+    text: The github step always runs first, for both bases. Verify OWNER/NAME exists with gh repo view, create it empty (private) if missing, then scaffold. setup-project.sh then always gets a real URL, and the ops scaffold pushes main and develop at the end.
+    status: accepted
+    origin: user
+    answers: ["#Q6"]
+  - id: D11
+    text: >-
+      Add a repo to an existing workspace.yaml by a line-anchored text insert: find the
+      top-level `repos:` block, insert `  - name: X` (matching the existing item indent, no
+      `role:`, since the registry purpose feeds the repo map) after its last item, and change
+      nothing else. Verify before writing: PyYAML-parse old and new text and require that new
+      equals old with only X appended to repos, then Pydantic-validate, then write
+      atomically. On any mismatch (flow-style repos, unusual layout) write nothing and fall
+      back to printing the snippet plus the render/check commands. Switch to ruamel.yaml
+      round-trip once a second kind of workspace.yaml edit is needed (e.g. remove-repo,
+      modules).
+    status: accepted
+    origin: user
+    answers: ["#Q2"]
 questions:
   - id: Q1
     text: Should the ops scaffold reuse refresh-dev-standards.sh (subprocess, DEV_STANDARDS_RAW=file://) or port the fragment fetch into Python (bases.py and workspace/fragments.py already do part of it)?
-    status: open
+    status: resolved
     required_before: Instruction 4
   - id: Q2
     text: How should a repo be added to an existing workspace.yaml without losing its comments, given that PyYAML drops them? Options are ruamel.yaml (new dependency), a line-anchored insert under `repos:`, or printing the snippet for the user to paste.
-    status: open
+    status: resolved
     required_before: Instruction 5
   - id: Q3
     text: Should the command also add the repo to an existing workspace, or only create new workspaces? (llm-stack only needed a new one.)
-    status: open
+    status: resolved
   - id: Q4
     text: For a new workspace with a graph, should it offer to copy .env from a named sibling workspace (install -m 600, never printed), or only print the instruction?
-    status: open
+    status: resolved
   - id: Q5
     text: Is adopting existing non-git files (move plus symlink back, as llm-stack did) worth a later --adopt step, or does it stay a manual runbook?
     status: deferred
   - id: Q6
     text: For the python base, setup-project.sh needs the remote before it runs. Should the github step run first for python and last for ops, or should setup-project.sh gain a --no-remote mode?
-    status: open
+    status: resolved
     required_before: Instruction 5
 findings:
   - id: F1
