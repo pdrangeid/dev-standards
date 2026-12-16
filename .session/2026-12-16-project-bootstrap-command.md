@@ -1,0 +1,233 @@
+---
+schema_version: 1
+id: 2026-12-16-project-bootstrap-command
+title: One command to bootstrap a new repo into a workspace (project new)
+status: draft
+status_reason: null
+created: 2026-12-16
+repos:
+  - {name: dev-standards, role: primary}
+  - {name: llm-stack, role: reference}
+branch: feature/project-new-command
+links:
+  depends_on:
+    - dev-standards/2026-09-20-dev-standards-workspace-module
+    - dev-standards/2026-09-20-repo-registry-generator
+    - dev-standards/2026-11-15-ops-base-and-infra-ops-module
+  supersedes: []
+  split_from: null
+  references:
+    - "llm-infra/2026-12-16-llm-stack-bootstrap: T1 (this command), T3 (ops scaffold) — the manual run this spec is drawn from"
+    - "AGENTS.md Technical Debt: setup-project.sh scaffolds Python projects only (also infra-dirthaven T3)"
+    - "AGENTS.md Next Steps #9: give setup-project.sh a --base ops path"
+    - scripts/setup-project.sh
+    - dev_standards/workspace/cli.py
+    - dev_standards/registry/cli.py
+---
+# One command to bootstrap a new repo into a workspace (project new)
+
+## Goal
+
+Add `dev-standards project new`, which takes a new project from nothing to a new repo
+that is pushed to GitHub, registered, part of a workspace, and has a first session file
+ready to work from. It does in one consistent run what the llm-stack bootstrap
+(2026-12-16) did by hand in about a dozen steps. It covers both bases: `python`
+delegates to `setup-project.sh`, and `ops` gets a native scaffold, which closes Next
+Step #9 and the "Python only" debt item. Done when the checks below pass, including an
+end-to-end run in a temp directory and a no-op second run.
+
+## Context & Constraints
+
+The pieces already exist but nothing chains them, and each has a gap that makes people
+improvise:
+
+- `setup-project.sh` scaffolds only Python repos. It also expects the GitHub repo to
+  exist already: it takes a `repo_url` and clones or adds the remote, but never creates it.
+- An ops repo is started by hand: an `AGENTS.md` stub with a `base:ops + modules[…]` header
+  and a `## Project-Specific` heading, then `refresh-dev-standards.sh`, then the layout
+  from `base-ops.md`.
+- `registry add` generates through an LLM (`claude -p`) by default. Writing the file and
+  passing `--no-generate` was faster, and more accurate for a repo the session had just
+  written.
+- `workspace new` takes a `workspace.yaml`, but nothing writes one. Adding a repo to an
+  existing workspace means editing YAML and running `render`.
+- `workspace new` writes `.env.example` but not `.env`, so the neo4j MCP server has no
+  credentials until someone copies them in.
+- `workspace new` commits on the git default branch (`master` on this machine), not
+  `main`/`develop`.
+
+Constraints:
+- Secrets never pass through this command's arguments, logs, or the repo.
+- Changes outside the scaffold (GitHub, `~/.repository_registry`, another workspace) are
+  printed in `--dry-run`, and in interactive runs need a confirmation that `--yes` skips.
+- Out of scope: adopting existing non-git files into the new repo (the llm-stack
+  move-and-symlink step was host-specific; see Q5), and any change to the session or
+  workspace schemas.
+
+## Relevant Specs / Schemas / Examples
+
+The manual sequence from llm-stack, which is the reference implementation:
+
+```bash
+# 1. scaffold (ops)
+mkdir -p ~/develop/llm-stack/{scripts,lib,config,hosts,runbooks,backups} && cd $_ && git init -b main
+printf '<!-- AUTO-GENERATED: base:ops + modules[infra-ops] -->\n\n## Project-Specific\n\nTBD\n' > AGENTS.md
+printf '@AGENTS.md\n\n## Claude Code\n' > CLAUDE.md
+DEV_STANDARDS_RAW=file://$HOME/develop/dev-standards/claude scripts/refresh-dev-standards.sh   # also seeds .session/
+# + README.md, ARCHITECTURE.md (component table), .gitignore, .env.example
+git add -A && git commit && git branch develop
+# 2. GitHub
+gh repo create pdrangeid/llm-stack --private --source . --remote origin
+git push -u origin main develop
+# 3. registry
+$EDITOR llm_stack_registry.yaml          # repo, purpose, interfaces, …
+dev-standards registry add ~/develop/llm-stack --no-generate && dev-standards registry check
+# 4. workspace (new)
+$EDITOR workspace.yaml                    # name, description, repos_root, registry_dir, repos, graph, mcp, standards
+dev-standards workspace new ~/workspaces/llm-infra --from workspace.yaml
+install -m 600 ~/workspaces/infra-workspace/.env ~/workspaces/llm-infra/.env
+dev-standards workspace check ~/workspaces/llm-infra
+# 5. first session
+cp .session/_template.md .session/YYYY-MM-DD-topic.md && $EDITOR … && session-lint .session/
+```
+
+Proposed CLI (see D1 to D5; adjust as the open questions are answered):
+
+```
+dev-standards project new NAME
+    --base python|ops            [--modules infra-ops,…]
+    --purpose "one sentence"     # registry purpose + README/AGENTS overview seed
+    (--workspace PATH | --new-workspace PATH [--graph-from PATH])
+    [--session-topic TOPIC]      # first session file id suffix (default: NAME-kickoff)
+    [--package NAME]             # python base only; passed to setup-project.sh
+    [--public] [--no-github] [--generate-registry]
+    [--dry-run] [--yes] [--debug]
+```
+
+Each step checks first whether it is already done, so a re-run resumes:
+
+| Step | Already done when | Action |
+|---|---|---|
+| scaffold | `repos_root/NAME/.git` exists with `AGENTS.md` | ops: native scaffold. python: `setup-project.sh` (needs the remote first; see step ordering, Q6) |
+| github | `gh repo view OWNER/NAME` succeeds | `gh repo create --private --source --remote origin`, push `main` + `develop` |
+| registry | hub link exists and `registry check` is clean | write `<name>_registry.yaml` from `--purpose`, commit, `registry add --no-generate` |
+| workspace | repo is in `workspace.yaml` | existing: add the repo, `render`, `check`, commit. new: write `workspace.yaml` from `project-templates/workspace.yaml.template`, `workspace new`, offer `.env` (Q4) |
+| session | `.session/<date>-<topic>.md` exists | copy `_template.md`, fill the frontmatter (workspace primary, repo secondary, `status: draft`), `session-lint` |
+
+Final stderr line: `SUMMARY project=NAME base=… steps_done=… steps_skipped=… status=ok`.
+
+## Instructions
+
+1. Read `AGENTS.md`, `dev_standards/workspace/cli.py`, `dev_standards/registry/cli.py`,
+   `scripts/setup-project.sh` (Phase 1 and 3.5) and `project-templates/workspace.yaml.template`.
+   Branch `feature/project-new-command` off `develop`.
+2. Get answers to Q1–Q6 from the user before writing code. Record each as a decision
+   with `answers: ["#Qn"]`.
+3. Add a `project` Typer sub-app (`dev_standards/project/{cli,steps,ops_scaffold}.py`) and
+   register it in `main.py`. Each step is a function returning `done | skipped | would-do`
+   that never shells out in dry-run.
+4. Ops scaffold: generate the `base-ops.md` layout, an `AGENTS.md` header stub plus refresh
+   (reuse the script with `DEV_STANDARDS_RAW=file://…`, or port the refresh logic per Q1),
+   README with a Quick Start stub, ARCHITECTURE with the component table, and the
+   `.gitignore` / `.env.example`. Commit on `main`, create `develop`.
+5. GitHub, registry, workspace and session steps as in the table. Workspace YAML edits
+   follow Q2.
+6. Tests (`tests/test_project_cli.py`): run end to end in `tmp_path` with `--no-github`
+   and a fake `gh` on `PATH` for the github step; check idempotency, dry-run purity, and
+   that the output passes `workspace check` and `session-lint`.
+7. Docs: README Quick Start, ARCHITECTURE component table, and the AGENTS.md Next Steps
+   (retire #9, update the "Python only" debt line). Consider an ADR if D1 or D2 changes
+   how `setup-project.sh` is positioned.
+8. Dogfood: run `--dry-run` for a throwaway name against `~/workspaces/llm-infra` and
+   compare its plan with the manual llm-stack sequence above.
+
+## Ledger
+
+```yaml session-ledger
+runs: []
+outcome: null
+decisions:
+  - id: D1
+    text: Build a reusable dev-standards command so every new project is bootstrapped the same way (repo, GitHub, registry, workspace, first session).
+    status: accepted
+    origin: user
+  - id: D2
+    text: New GitHub repos are private by default (a --public flag opts out), matching llm-stack and infra-dirthaven.
+    status: accepted
+    origin: carried
+    carried_from: llm-infra/2026-12-16-llm-stack-bootstrap#D2
+  - id: D3
+    text: Implement as a Python Typer sub-app (`dev-standards project new`) that orchestrates the existing workspace and registry code in-process and calls setup-project.sh only for the python base.
+    status: proposed
+    origin: agent
+  - id: D4
+    text: The ops scaffold is native in this command rather than a --base ops branch in setup-project.sh, so the Bash script stays Python-only and Next Step 9 closes here.
+    status: proposed
+    origin: agent
+  - id: D5
+    text: The registry file is written from --purpose by default; LLM generation is opt-in (--generate-registry).
+    status: proposed
+    origin: agent
+  - id: D6
+    text: Every step checks its done-state first, so a re-run resumes after a failure and a full re-run is a no-op.
+    status: proposed
+    origin: agent
+questions:
+  - id: Q1
+    text: Should the ops scaffold reuse refresh-dev-standards.sh (subprocess, DEV_STANDARDS_RAW=file://) or port the fragment fetch into Python (bases.py and workspace/fragments.py already do part of it)?
+    status: open
+    required_before: Instruction 4
+  - id: Q2
+    text: How should a repo be added to an existing workspace.yaml without losing its comments, given that PyYAML drops them? Options are ruamel.yaml (new dependency), a line-anchored insert under `repos:`, or printing the snippet for the user to paste.
+    status: open
+    required_before: Instruction 5
+  - id: Q3
+    text: Should the command also add the repo to an existing workspace, or only create new workspaces? (llm-stack only needed a new one.)
+    status: open
+  - id: Q4
+    text: For a new workspace with a graph, should it offer to copy .env from a named sibling workspace (install -m 600, never printed), or only print the instruction?
+    status: open
+  - id: Q5
+    text: Is adopting existing non-git files (move plus symlink back, as llm-stack did) worth a later --adopt step, or does it stay a manual runbook?
+    status: deferred
+  - id: Q6
+    text: For the python base, setup-project.sh needs the remote before it runs. Should the github step run first for python and last for ops, or should setup-project.sh gain a --no-remote mode?
+    status: open
+    required_before: Instruction 5
+findings:
+  - id: F1
+    kind: confirmation
+    text: Running refresh-dev-standards.sh with DEV_STANDARDS_RAW=file://…/claude against a header-only AGENTS.md fully renders an ops repo and seeds .session/ (verified on llm-stack 2026-12-16).
+  - id: F2
+    kind: drift
+    text: workspace new commits on git's default branch (master here), while the base standards name main/develop. Decide whether workspaces follow the branch rules.
+  - id: F3
+    kind: confirmation
+    text: setup-project.sh never creates the GitHub repo; it only clones or adds an existing remote (lines 233-259).
+checks:
+  - id: C1
+    text: --dry-run prints every step's plan and changes nothing (no files, no gh calls, no hub link)
+    result: pending
+  - id: C2
+    text: End-to-end in tmp_path (ops base, new workspace, --no-github) yields a repo, hub link, workspace and session file that pass registry check, workspace check and session-lint
+    result: pending
+  - id: C3
+    text: An immediate second run reports every step as skipped and exits 0
+    result: pending
+  - id: C4
+    text: The github step with a fake gh issues `repo create --private --source --remote origin` and pushes main and develop
+    result: pending
+  - id: C5
+    text: Python base still produces the same scaffold as setup-project.sh run directly
+    result: pending
+  - id: C6
+    text: Full pytest suite and ruff pass
+    command: uv run pytest && uv run ruff check .
+    result: pending
+  - id: C7
+    text: Dogfood dry-run against ~/workspaces/llm-infra matches the manual llm-stack sequence
+    result: pending
+debt: []
+blockers: []
+produced: []
+```
