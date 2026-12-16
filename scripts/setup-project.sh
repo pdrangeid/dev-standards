@@ -16,6 +16,13 @@
 #   ./setup-project.sh my-project my_project https://github.com/pdrangeid/my-project.git \
 #       "Description here." --feature schema-mapper
 #
+# Environment:
+#   PROJECTS_DIR        Parent folder for the project (default ~/Projects)
+#   DEV_STANDARDS_RAW   Where to fetch claude/ fragments (default: GitHub develop)
+#
+# Prefer `dev-standards project new --base python`, which creates the GitHub repo
+# first, runs this script, then registers the repo and adds it to a workspace.
+#
 # Prerequisites: git, uv, python3 (run from WSL)
 # =============================================================================
 
@@ -82,7 +89,9 @@ DESCRIPTION="${POSITIONAL_ARGS[3]:-A brief description of the project.}"
 VENV_NAME="${PACKAGE_NAME}_env"
 
 # --- Path Configuration ------------------------------------------------------
-PROJECTS_DIR="${HOME}/Projects"
+# PROJECTS_DIR can be set from the environment (`dev-standards project new` sets it
+# to the workspace's repos_root); the default is unchanged.
+PROJECTS_DIR="${PROJECTS_DIR:-${HOME}/Projects}"
 VENV_DIR="${HOME}/python-venvs"
 PROJECT_DIR="${PROJECTS_DIR}/${PROJECT_NAME}"
 VENV_PATH="${VENV_DIR}/${VENV_NAME}"

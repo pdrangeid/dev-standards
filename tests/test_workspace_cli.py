@@ -98,3 +98,17 @@ def test_check_fails_on_invalid_yaml(tmp_path, make_yaml):
     result = runner.invoke(app, ["workspace", "check", str(dest)])
     assert result.exit_code == 1
     assert "Invalid" in result.output
+
+
+def test_new_starts_on_main_and_leaves_develop_checked_out(tmp_path, make_yaml):
+    dest = tmp_path / "ws"
+    result = runner.invoke(
+        app, ["workspace", "new", str(dest), "--from", str(make_yaml())]
+    )
+    assert result.exit_code == 0, result.output
+    assert set(_git(dest, "branch", "--format=%(refname:short)").split()) == {
+        "main",
+        "develop",
+    }
+    assert _git(dest, "branch", "--show-current").strip() == "develop"
+    assert _git(dest, "rev-parse", "main") == _git(dest, "rev-parse", "develop")
