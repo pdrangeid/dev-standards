@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-16-project-bootstrap-command
 title: One command to bootstrap a new repo into a workspace (project new)
-status: draft
+status: complete
 status_reason: null
 created: 2026-12-16
 repos:
@@ -148,8 +148,22 @@ Final stderr line: `SUMMARY project=NAME base=… steps_done=… steps_skipped=�
 ## Ledger
 
 ```yaml session-ledger
-runs: []
-outcome: null
+runs:
+  - date: 2026-12-16
+    surface: claude-code-ide@cranston-llm
+    model: claude-opus-5-5
+    summary: >-
+      Built dev-standards project new (python + ops), the verified workspace.yaml
+      insert, ops scaffold, ADR-0002; PROJECTS_DIR override in setup-project.sh;
+      workspace new starts on main and leaves develop checked out. 241 tests;
+      C1-C7 pass, including a dry run against ~/workspaces/llm-infra.
+    commits: [dev-standards@cb7e947, dev-standards@02561d1]
+outcome:
+  status: met
+  note: >-
+    All nine session steps done and C1-C7 pass. Nothing pushed; merging
+    feature/project-new-command is a human action. The llm-stack AGENTS.md
+    damage (F5/T1) is left for a session in that repo.
 decisions:
   - id: D1
     text: Build a reusable dev-standards command so every new project is bootstrapped the same way (repo, GitHub, registry, workspace, first session).
@@ -162,20 +176,22 @@ decisions:
     carried_from: llm-infra/2026-12-16-llm-stack-bootstrap#D2
   - id: D3
     text: Implement as a Python Typer sub-app (`dev-standards project new`) that orchestrates the existing workspace and registry code in-process and calls setup-project.sh only for the python base.
-    status: proposed
-    origin: agent
+    status: accepted
+    origin: user
+    adr: ADR-0002
   - id: D4
     text: The ops scaffold is native in this command rather than a --base ops branch in setup-project.sh, so the Bash script stays Python-only and Next Step 9 closes here.
-    status: proposed
-    origin: agent
+    status: accepted
+    origin: user
+    adr: ADR-0002
   - id: D5
     text: The registry file is written from --purpose by default; LLM generation is opt-in (--generate-registry).
-    status: proposed
-    origin: agent
+    status: accepted
+    origin: user
   - id: D6
     text: Every step checks its done-state first, so a re-run resumes after a failure and a full re-run is a no-op.
-    status: proposed
-    origin: agent
+    status: accepted
+    origin: user
   - id: D7
     text: The ops scaffold reuses refresh-dev-standards.sh (subprocess, DEV_STANDARDS_RAW=file://<checkout>/claude) instead of porting the fragment fetch to Python.
     status: accepted
@@ -210,6 +226,22 @@ decisions:
     status: accepted
     origin: user
     answers: ["#Q2"]
+  - id: D12
+    text: setup-project.sh reads PROJECTS_DIR from the environment (default stays ~/Projects); project new sets it to the workspace's repos_root so python repos land beside the others.
+    status: accepted
+    origin: user
+  - id: D13
+    text: workspace new initialises on main and creates develop after the first commit, so workspaces follow the base branch rules (resolves F2). Existing workspaces are not touched.
+    status: accepted
+    origin: user
+  - id: D14
+    text: The plan pass of a real run may make read-only gh queries (repo view, api user) so a finished project re-runs without a confirmation prompt; --dry-run makes none (C1).
+    status: accepted
+    origin: agent
+  - id: D15
+    text: Commits from project new land only on develop or feature/*; on any other branch the change is left uncommitted with a warning. Only the new repo is pushed; workspace commits stay local.
+    status: accepted
+    origin: agent
 questions:
   - id: Q1
     text: Should the ops scaffold reuse refresh-dev-standards.sh (subprocess, DEV_STANDARDS_RAW=file://) or port the fragment fetch into Python (bases.py and workspace/fragments.py already do part of it)?
@@ -242,30 +274,61 @@ findings:
   - id: F3
     kind: confirmation
     text: setup-project.sh never creates the GitHub repo; it only clones or adds an existing remote (lines 233-259).
+  - id: F4
+    kind: premise_invalid
+    text: setup-project.sh hardcoded PROJECTS_DIR=~/Projects, while every live workspace.yaml has repos_root /home/llmadmin/develop, so delegating the python base as written would have put the repo outside the workspace. Fixed by D12.
+  - id: F5
+    kind: bug
+    text: llm-stack/AGENTS.md has no ops base and no `## Project-Specific` heading since its first commit a9c472b (line 2 is a truncated `<!-- Do not edit above ## Project-Specific` comment), so refresh-dev-standards.sh would abort there. Refresh itself renders a header-only stub correctly (re-verified, F1 holds); the damage happened after the refresh. Not fixed here (other repo).
+    refs: [T1]
+  - id: F6
+    kind: drift
+    text: C4's wording (`repo create --private --source --remote origin`) predates D10. The implemented and tested sequence is `gh repo create OWNER/NAME --private` (empty), then the scaffold pushes main and develop.
+  - id: F7
+    kind: confirmation
+    text: A registry file written from --purpose has no generated_from hash, so the next `registry refresh` regenerates it through the LLM. Documented as intended (README, AGENTS Technical Debt).
+  - id: F8
+    kind: confirmation
+    text: C5 compared a real setup-project.sh run with a real `project new --base python` run (isolated HOME, --no-github). Trees match except the HOME-specific venv path in gitignored activate_env.sh and the coverage files setup-project.sh's own validation writes; the registry commit sits on develop.
 checks:
   - id: C1
     text: --dry-run prints every step's plan and changes nothing (no files, no gh calls, no hub link)
-    result: pending
+    result: pass
   - id: C2
     text: End-to-end in tmp_path (ops base, new workspace, --no-github) yields a repo, hub link, workspace and session file that pass registry check, workspace check and session-lint
-    result: pending
+    result: pass
   - id: C3
     text: An immediate second run reports every step as skipped and exits 0
-    result: pending
+    result: pass
   - id: C4
     text: The github step with a fake gh issues `repo create --private --source --remote origin` and pushes main and develop
-    result: pending
+    result: pass
   - id: C5
     text: Python base still produces the same scaffold as setup-project.sh run directly
-    result: pending
+    result: pass
   - id: C6
     text: Full pytest suite and ruff pass
     command: uv run pytest && uv run ruff check .
-    result: pending
+    result: pass
   - id: C7
     text: Dogfood dry-run against ~/workspaces/llm-infra matches the manual llm-stack sequence
-    result: pending
-debt: []
+    result: pass
+debt:
+  - id: T1
+    text: Repair llm-stack/AGENTS.md (restore the `## Project-Specific` heading and header comment, then refresh-dev-standards.sh) — see F5.
+    scope: other_repo
+    target_repo: llm-stack
+  - id: T2
+    text: The ops layout lives in both claude/base-src/ops.md and dev_standards/project/ops_scaffold.py with nothing checking they agree.
+    scope: this_repo
+  - id: T3
+    text: The python path is tested against a fake setup-project.sh; the real comparison (C5) was manual. Fold into Next Step 5 (setup-project.sh tests).
+    scope: this_repo
 blockers: []
-produced: []
+produced:
+  - {kind: PythonModule, ref: dev_standards/project/cli.py, repo: dev-standards}
+  - {kind: PythonModule, ref: dev_standards/project/steps.py, repo: dev-standards}
+  - {kind: PythonModule, ref: dev_standards/project/ops_scaffold.py, repo: dev-standards}
+  - {kind: PythonModule, ref: dev_standards/project/yaml_edit.py, repo: dev-standards}
+  - {kind: ADR, ref: .session/specs/adr/0002-project-new-is-the-bootstrap-entry-point.md, repo: dev-standards}
 ```

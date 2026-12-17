@@ -15,7 +15,8 @@ dev-standards workspace check ~/workspaces/my-effort --debug
 
 | Command | Arguments | Description |
 |:---|:---|:---|
-| `dev-standards workspace new <path>` | `--from workspace.yaml` (required), `--no-commit`, `--fragments-dir`, `--debug` | Validate the yaml, create the folder, `git init`, render, copy `.session/_template.md`, make the first commit |
+| `dev-standards project new <name>` | `--base python\|ops` and `--purpose` (required); exactly one of `--workspace PATH` / `--new-workspace PATH`; `--modules`, `--graph-from`, `--env-from`, `--repos-root`, `--session-topic`, `--package`, `--owner`, `--hub`, `--public`, `--no-github`, `--generate-registry`, `--fragments-dir`, `--dry-run`, `--yes`, `--debug` | Create the GitHub repo, scaffold, register, add to a workspace, draft the first session file. Each step skips when already done; asks before outward changes unless `--yes` |
+| `dev-standards workspace new <path>` | `--from workspace.yaml` (required), `--no-commit`, `--fragments-dir`, `--debug` | Validate the yaml, create the folder, `git init` on `main`, render, copy `.session/_template.md`, make the first commit, check out `develop` |
 | `dev-standards workspace render [<path>]` | `--fragments-dir`, `--debug` | Re-render generated files after editing `workspace.yaml`; hand-written `AGENTS.md` sections and unrelated `settings.local.json` keys are preserved |
 | `dev-standards workspace check [<path>]` | `--fragments-dir`, `--debug` | Validate the yaml and report drift between it and the rendered files; exits 1 on drift |
 | `dev-standards registry generate [<path>]` | `--llm-cmd`, `--force`, `--debug` | Generate or refresh `<repo>_registry.yaml` at the repo root (no LLM call if the source docs are unchanged) |
@@ -30,11 +31,13 @@ dev-standards workspace check ~/workspaces/my-effort --debug
 `claude/` directory of an editable install, or from `--fragments-dir` /
 `$DEV_STANDARDS_CLAUDE_DIR`. The registry LLM command is `--llm-cmd` /
 `$DEV_STANDARDS_REGISTRY_LLM_CMD` (default `claude -p`); the hub is `--hub` /
-`$DEV_STANDARDS_REGISTRY_HUB` (default `~/.repository_registry`).
+`$DEV_STANDARDS_REGISTRY_HUB` (default `~/.repository_registry`). `project new` reads the
+GitHub owner from `--owner` / `$DEV_STANDARDS_GITHUB_OWNER` (default: `gh`'s login) and the
+scripts it runs from `$DEV_STANDARDS_SCRIPTS_DIR` (default: the checkout's `scripts/`).
 From another repo, run the linter without installing:
 `uvx --from git+https://github.com/pdrangeid/dev-standards@develop session-lint .session/`
 (or `uvx --from ~/develop/dev-standards ...` for a local checkout).
-See `README.md` (`## Multi-Repo Workspaces`, `## Repo Registry`, `## Session Files and session-lint`) for the workflows, and
+See `README.md` (`## Bootstrapping a New Project`, `## Multi-Repo Workspaces`, `## Repo Registry`, `## Session Files and session-lint`) for the workflows, and
 `docs/registry-schema.md` for the registry file contract.
 
 ## Configuration
