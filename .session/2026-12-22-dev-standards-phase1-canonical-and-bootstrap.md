@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-22-dev-standards-phase1-canonical-and-bootstrap
 title: Multi-agent dev-standards, Phase 1. Canonical standards model & bootstrap AGENTS.md
-status: active
+status: complete
 status_reason: null
 created: 2026-12-22
 repos:
@@ -118,9 +118,21 @@ under 24,000 bytes and readable by both Claude Code and agy without truncation.
 runs:
   - date: 2026-12-22
     surface: claude-code-cli@cranston-llm
-    summary: In progress.
-    commits: []
-outcome: null
+    summary: >-
+      Settled Q1-Q4 with Paul. Built the standards/ library (25 files), its schema, linter and
+      size check, and the opt-in bootstrap workspace layout. Piloted it on
+      lifeos-codebase-session-modeling and tested it in Antigravity and Claude Code.
+    commits:
+      - dev-standards@40019fc
+      - dev-standards@9411be4
+      - dev-standards@2dbbedc
+      - dev-standards@58acc0d
+      - lifeos-codebase-session-modeling@2c2899c
+outcome:
+  status: met
+  note: >-
+    C1-C6 pass. Both repos are on feature/dev-standards-canonical-bootstrap; nothing is merged
+    or pushed. Single repos still get the full layout until Phase 2.
 decisions:
   - id: D1
     status: accepted
@@ -165,6 +177,22 @@ decisions:
     text: >-
       Detailed standards are rendered as copies into each consumer's docs/standards/, and
       the drift check covers them.
+  - id: D7
+    status: accepted
+    origin: agent
+    adr: ADR-0003
+    text: >-
+      standards/ is a new library beside claude/, which stays unchanged, because every
+      downstream repo refreshes from develop. Workspaces opt in with
+      `standards.layout: bootstrap`. Section coverage and a hash lock keep the two in step
+      until Phase 2.
+  - id: D8
+    status: accepted
+    origin: agent
+    text: >-
+      Classification is per file, and a rule or heading that differs carries a _(recommended)_
+      or _(optional)_ marker. Bootstrap standards must be mandatory. Agent-specific rules live
+      in standards/agent-specific/, outside canonical/.
 questions:
   - id: Q1
     status: resolved
@@ -212,33 +240,76 @@ findings:
       2026-12-22-dev-standards-multi-agent-architecture, is not in this repo or in any
       local workspace. The handoff also had an unclosed yaml fence that hid the ledger
       from session-lint, and F1 used the unknown kind `constraint`; both fixed.
+  - id: F4
+    kind: confirmation
+    text: >-
+      F1 holds in agy 1.6.2. Given the old 41,283-byte file it reported `<truncated 17302
+      bytes>` (23,981 kept) and could not see the repo map, Notes or most of the Neo4j rules.
 checks:
   - id: C1
     text: >-
       dev-standards has a Pydantic-validated canonical standard schema with the 4-tier
       classification (mandatory, recommended, optional, agent-specific) and load_mode
       (bootstrap, on-demand); unit tests pass.
+    result: pass
+    observed: >-
+      dev_standards/standards/models.py; tests/test_standards.py passes (full suite 295 passed).
   - id: C2
     text: >-
       All existing dev-standards rules are classified and split cleanly into canonical
       bootstrap vs. detailed on-demand files, with no agent-specific mechanics inside
       canonical rule text.
+    result: pass
+    observed: >-
+      standards lint passes on 25 standards: every section in claude/base-src and claude/modules is covered and no canonical text names an agent. A line-by-line comparison found only intros and deliberate rewording outside standards/.
   - id: C3
     text: >-
       Bootstrap AGENTS.md template includes all 5 required sections (validation hook,
       initial context loading, mandatory principles, detailed-standard pointers, session
       protocol).
+    result: pass
+    observed: >-
+      test_bootstrap_has_the_five_sections_in_order passes.
   - id: C4
     text: >-
       Byte-size lint check warns above 18,000 bytes and fails at or above 24,000 bytes.
+    result: pass
+    observed: >-
+      Boundary tests at 18,000 / 18,001 / 23,999 / 24,000 bytes pass; workspace render and check exit 1 at the limit for the bootstrap layout.
   - id: C5
     text: >-
       Pilot refactor of lifeos-codebase-session-modeling/AGENTS.md is under 18,000 bytes
       and loads without truncation in agy.
+    result: pass
+    observed: >-
+      9,551 bytes. agy 1.6.2 (plan mode, no tools) and Claude Code both listed all 7 headings through Notes and the lifeos-synaptex path, with no truncation notice.
   - id: C6
     text: >-
       dev-standards README and ARCHITECTURE updated; session-lint passes on this file.
-debt: []
+    result: pass
+    observed: >-
+      README, ARCHITECTURE and usage docs updated; session-lint passes.
+debt:
+  - id: T1
+    scope: this_repo
+    text: >-
+      Each rule lives in both claude/ and standards/ until the Phase 2 compiler; the lock proves
+      a change was acknowledged, not that it was ported correctly.
+  - id: T2
+    scope: this_repo
+    text: >-
+      Single repos (refresh-dev-standards.sh, setup-project.sh, project new) have no bootstrap
+      layout or size gate. Most of their AGENTS.md files are above 24,000 bytes.
+  - id: T3
+    scope: this_repo
+    text: >-
+      The parent session file 2026-12-22-dev-standards-multi-agent-architecture (F3) is not in
+      this repo, so split_from and D1's carried_from point at nothing.
 blockers: []
-produced: []
+produced:
+  - {kind: PythonModule, ref: dev_standards/standards/models.py, repo: dev-standards}
+  - {kind: PythonModule, ref: dev_standards/standards/library.py, repo: dev-standards}
+  - {kind: PythonModule, ref: dev_standards/standards/render.py, repo: dev-standards}
+  - {kind: PythonModule, ref: dev_standards/standards/cli.py, repo: dev-standards}
+  - {kind: ADR, ref: .session/specs/adr/0003-canonical-standards-and-bootstrap-agents-md.md, repo: dev-standards}
 ```
