@@ -3,6 +3,8 @@
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from dev_standards.conformance.models import CheckResult, CheckStatus
+
 from .base import (
     GENERATED_NOTE,
     AdapterError,
@@ -128,3 +130,31 @@ class CopilotAdapter:
         else:
             data = _without(data, "folders")
         return remainder(data)
+
+    def validate(self, ws: "Workspace", root: Path) -> list[CheckResult]:
+        """Limits of the runtime that no generated file can close."""
+        results = []
+        tools = [f"{server}/{tool}" for server, tool in ws.write_tools()]
+        read_only = ws.graph is not None and ws.graph.read_only
+        if tools and not read_only:
+            results.append(
+                CheckResult(
+                    check_id="copilot.mcp_write_policy",
+                    capability=CapabilityName.permission_enforcement.value,
+                    status=CheckStatus.WARN,
+                    message=(
+                        f"No workspace file can deny or gate {', '.join(tools)}; only "
+                        "your own approval prompts stand in the way"
+                    ),
+                )
+            )
+        if ws.mcp.servers and ws.agents.copilot.emit_code_workspace:
+            results.append(
+                CheckResult(
+                    check_id="copilot.mcp_multi_root",
+                    capability=CapabilityName.mcp.value,
+                    status=CheckStatus.UNKNOWN,
+                    message=self.spec.notes[CapabilityName.mcp],
+                )
+            )
+        return results

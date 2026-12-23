@@ -315,7 +315,7 @@ when the rendered files have drifted from the yaml, so it is safe to run in CI o
 | `workspace.yaml` | You (source of truth, committed) | Yes — then `render` |
 | `AGENTS.md` | Marker regions generated; rest is yours | Only **outside** `<!-- BEGIN/END GENERATED: name -->` regions (e.g. `## Notes`); edits inside regions are overwritten |
 | `CLAUDE.md`, `.mcp.json`, `.env.example` | Fully generated, overwritten every render | No — change `workspace.yaml` |
-| `.claude/settings.json` | Merged | Yes — only `enableAllProjectMcpServers` and this workspace's MCP write-tool deny entries are managed; other keys and deny rules survive |
+| `.claude/settings.json` | Merged | Yes — only `enableAllProjectMcpServers`, this workspace's MCP write-tool deny entries and the `dev-standards validate` allow entries are managed; other keys and rules survive |
 | `.claude/settings.local.json` | Merged (gitignored, machine-specific) | Yes — only `permissions.additionalDirectories` is replaced; other keys survive |
 | `.dev-standards-manifest.json` | Generated, committed | No |
 | `.gitignore` | Required lines appended if missing | Yes — nothing is removed |
@@ -363,10 +363,11 @@ capabilities:                       # what this workspace needs; gaps are report
 | `agy` | `.agents/plugins/workspace-mcp/` (its `mcp_config.json` links to `.mcp.json`), `.agents/agy/launch.sh`, `.agents/agy/settings.json` |
 | `copilot` | `<name>.code-workspace`, optionally `.vscode/mcp.json` and `.github/copilot-instructions.md` |
 
-- **Start agy with `.agents/agy/launch.sh`.** It mounts the sibling repos and applies the MCP
-  write policy for that session. agy has no workspace permission file, so a plain `agy` skips
-  both. Your global agy settings are never touched; to put the rules there yourself, copy them
-  from `.agents/agy/settings.json`. agy names the server `workspace-mcp_<server>` in rules.
+- **Start agy with `.agents/agy/launch.sh`.** It mounts the sibling repos and, for that session,
+  adds the MCP write policy and the approved startup check to your own permission rules. agy has
+  no workspace permission file, so a plain `agy` skips all of that. Your global agy settings are
+  read, never changed; to put the rules there yourself, copy them from
+  `.agents/agy/settings.json`. agy names the server `workspace-mcp_<server>` in rules.
 - **Copilot cannot be denied an MCP tool from a workspace file.** Set `graph.read_only: true`
   when writes must be impossible.
 - `--agents copilot` (or `claude,agy`) replaces `agents.enabled` for one run. It leaves the files
@@ -380,6 +381,39 @@ capabilities:                       # what this workspace needs; gaps are report
 
 Each agent is one adapter in `dev_standards/adapters/`, with its capabilities pinned to a tested
 version. See ADR-0004.
+
+### Is this environment really set up? (`validate`)
+
+`generate --check` compares files. `validate` also asks whether the agent you are using can work
+with them: is it enabled, does its plugin load, are the MCP command and credentials there, do your
+own global rules fit, and what can the runtime not do?
+
+```sh
+dev-standards validate                      # the agent it runs in, else every enabled one
+dev-standards validate --agent agy          # one agent (claude, agy, copilot)
+dev-standards validate --strict             # CI: exit 1 on WARN too
+dev-standards validate --format json --out report.json
+```
+
+| Status | Meaning | Exit 1 |
+|---|---|---|
+| `PASS` | Checked and fine | |
+| `WARN` | Partial setup, drift, or something the runtime does not support | with `--strict` |
+| `FAIL` | Required configuration is missing or invalid | always |
+| `UNKNOWN` | Nothing can verify it, e.g. whether the agent loaded `AGENTS.md` | with `--fail-on-unknown` |
+
+Any `FAIL` makes the result `NON-CONFORMANT`; any `WARN` or `UNKNOWN` makes it `PARTIALLY
+CONFORMANT`. That is the normal best result, because whether instructions were loaded is always
+`UNKNOWN` to a tool. With the bootstrap layout, `AGENTS.md` tells the agent to run `validate` at
+the start of a session, confirm that point itself, and report gaps before its first change.
+
+- **Install the command once per machine,** so that agents find it:
+  `uv tool install --editable ~/develop/dev-standards`.
+- `generate` pre-approves `dev-standards validate` in `.claude/settings.json` and in the agy
+  launcher's settings. No other command is approved.
+- `validate` changes nothing in the workspace. `--out` accepts only a `.json` path and replaces
+  only an earlier report. MCP servers are not started, and secret values are never read out.
+- Claude Code and agy are detected from the variables they set. Copilot needs `--agent copilot`.
 
 ### Bootstrap layout (compact `AGENTS.md`)
 
@@ -541,6 +575,7 @@ dev-standards/
 │   ├── standards/           # `dev-standards standards` lint / size / lock; bootstrap renderer
 │   ├── adapters/            # one module per agent runtime (claude, agy, copilot)
 │   ├── workspace/           # `dev-standards generate`; `workspace` new / render / check
+│   ├── conformance/         # `dev-standards validate`
 │   ├── registry/            # `dev-standards registry` generate / add / refresh / rollup / check
 │   ├── project/             # `dev-standards project new` (bootstrap a repo into a workspace)
 │   └── session_schema/      # `session-lint` and `session-schema export`

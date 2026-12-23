@@ -1,17 +1,27 @@
 """Claude Code: ``CLAUDE.md`` bridge, MCP write-tool deny rules, sibling repo access."""
 
+import logging
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .base import dump_json, load_json_object, read_text, remainder
+from dev_standards.conformance.models import CheckResult, CheckStatus
+
+from .base import AdapterError, dump_json, load_json_object, read_text, remainder
 from .models import AdapterSpec, CapabilityName, CapabilitySupport, Desired
 
 if TYPE_CHECKING:
     from dev_standards.workspace.models import Workspace
 
+logger = logging.getLogger(__name__)
+
 BRIDGE = "@AGENTS.md\n"
 SETTINGS = ".claude/settings.json"
 SETTINGS_LOCAL = ".claude/settings.local.json"
+# Exact commands, so options that write a file still ask.
+VALIDATE_RULES = [
+    "Bash(dev-standards validate)",
+    "Bash(dev-standards validate --agent claude)",
+]
 
 
 def _write_rules(ws: "Workspace") -> list[str]:
@@ -26,13 +36,15 @@ def _permissions(data: dict) -> dict:
 def render_settings_json(ws: "Workspace", existing: str | None, path: Path) -> str:
     """``.claude/settings.json`` — deny each write tool unless writes are allowed.
 
-    Owns ``enableAllProjectMcpServers`` and this workspace's write-tool deny entries;
-    other keys and hand-added deny rules survive a render.
+    Owns ``enableAllProjectMcpServers``, this workspace's write-tool deny entries and
+    the allow entries for the startup check; other keys and rules survive a render.
     """
     ours = _write_rules(ws)
     data = load_json_object(existing, path)
     data["enableAllProjectMcpServers"] = True
     permissions = _permissions(data)
+    allowed = [e for e in permissions.get("allow", []) if e not in VALIDATE_RULES]
+    permissions["allow"] = allowed + VALIDATE_RULES
     kept = [e for e in permissions.get("deny", []) if e not in ours]
     permissions["deny"] = kept + ([] if ws.allow_writes else ours)
     data["permissions"] = permissions
@@ -55,6 +67,8 @@ class ClaudeAdapter:
         name="claude",
         tested_version="2.1.357",
         evidence="run",
+        env_marker="CLAUDECODE",
+        version_command=("claude", "--version"),
         capabilities={
             CapabilityName.instruction_files: CapabilitySupport.NATIVE,
             CapabilityName.skills: CapabilitySupport.NATIVE,
@@ -96,11 +110,36 @@ class ClaudeAdapter:
             permissions.pop("additionalDirectories", None)
         else:
             data.pop("enableAllProjectMcpServers", None)
-            ours = _write_rules(ws)
-            deny = [e for e in permissions.get("deny", []) if e not in ours]
-            permissions.pop("deny", None)
-            if deny:
-                permissions["deny"] = deny
+            for key, ours in (("deny", _write_rules(ws)), ("allow", VALIDATE_RULES)):
+                kept = [e for e in permissions.pop(key, []) if e not in ours]
+                if kept:
+                    permissions[key] = kept
         if not permissions:
             data.pop("permissions", None)
         return remainder(data)
+
+    def validate(self, ws: "Workspace", root: Path) -> list[CheckResult]:
+        """The MCP write tools are denied whenever the workspace says so."""
+        rules = _write_rules(ws)
+        if not rules or ws.allow_writes:
+            return []
+        try:
+            data = load_json_object(read_text(root / SETTINGS), SETTINGS)
+        except AdapterError as e:
+            data = {}
+            logger.debug(f"Treating {SETTINGS} as empty: {e}")
+        deny = _permissions(data).get("deny") or []
+        missing = [r for r in rules if r not in deny]
+        return [
+            CheckResult(
+                check_id="claude.mcp_write_policy",
+                capability=CapabilityName.permission_enforcement.value,
+                status=CheckStatus.FAIL if missing else CheckStatus.PASS,
+                message=(
+                    f"{SETTINGS} does not deny {', '.join(missing)}"
+                    if missing
+                    else f"MCP writes are denied in {SETTINGS}"
+                ),
+                evidence=SETTINGS,
+            )
+        ]

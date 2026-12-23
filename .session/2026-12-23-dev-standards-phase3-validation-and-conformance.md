@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-23-dev-standards-phase3-validation-and-conformance
 title: Multi-agent dev-standards, Phase 3. Startup self-validation & conformance reporting
-status: draft
+status: complete
 status_reason: null
 created: 2026-12-23
 repos:
@@ -162,8 +162,17 @@ self-attestation check and report accurately.
 ## Ledger
 
 ```yaml session-ledger
-runs: []
-outcome: null
+runs:
+  - date: 2026-12-23
+    surface: claude-code-cli@cranston-llm
+    summary: >-
+      Built the conformance package, `validate`, the startup protocol and adapter checks;
+      verified live in Claude Code and agy; fixed the agy launcher's rule handling.
+    commits: [dev-standards@9c94a82, lifeos-codebase-session-modeling@e63252b]
+outcome:
+  status: met
+  note: >-
+    C1-C7 pass. Copilot was checked through its report only, not in VS Code.
 decisions:
   - id: D1
     status: accepted
@@ -185,58 +194,165 @@ decisions:
     text: >-
       Startup validation warnings are non-blocking by default for interactive
       development; CI can opt into failing exit codes via `--strict`.
+  - id: D4
+    status: accepted
+    origin: user
+    answers: ['#Q1']
+    adr: ADR-0005
+    text: >-
+      Exit 1 on FAIL; --strict adds WARN; --fail-on-unknown adds UNKNOWN. Emulated
+      capabilities are UNKNOWN, so --strict can pass.
+  - id: D5
+    status: accepted
+    origin: user
+    answers: ['#Q2']
+    adr: ADR-0005
+    text: >-
+      Detect only claude (CLAUDECODE) and agy (ANTIGRAVITY_AGENT). With neither or both
+      set, validate every enabled agent. Copilot passes --agent copilot.
+  - id: D6
+    status: accepted
+    origin: user
+    answers: ['#Q3']
+    adr: ADR-0005
+    text: >-
+      JSON goes to stdout, with an optional --out <path>.
+  - id: D7
+    status: accepted
+    origin: user
+    adr: ADR-0005
+    text: >-
+      A required capability that a runtime does not support is WARN, not FAIL. Settles the
+      conflict between instructions 4 and 6.
+  - id: D8
+    status: accepted
+    origin: user
+    adr: ADR-0005
+    text: >-
+      Agents reach the command through `uv tool install --editable`, so AGENTS.md uses the
+      plain command with a manual fallback.
+  - id: D9
+    status: accepted
+    origin: user
+    adr: ADR-0005
+    text: >-
+      generate pre-approves only `dev-standards validate` in the Claude and agy settings.
+  - id: D10
+    status: accepted
+    origin: agent
+    adr: ADR-0005
+    text: >-
+      --out replaces only an earlier report and needs a .json name, because the agy allow
+      rule also covers extra arguments.
+  - id: D11
+    status: accepted
+    origin: agent
+    adr: ADR-0005
+    text: >-
+      The agy launcher passes the union of the user's permission lists and the
+      workspace's.
 questions:
   - id: Q1
-    status: open
+    status: resolved
     text: >-
       Exit code behavior for `dev-standards validate`. Proposed: default mode exits 0
       on PASS/WARN/UNKNOWN and 1 on FAIL; `--strict` exits 1 on FAIL or WARN (still
       allowing UNKNOWN for runtime-unverifiable checks unless `--fail-on-unknown` is
       set).
   - id: Q2
-    status: open
+    status: resolved
     text: >-
       Auto-detecting `--agent` when omitted. Proposed: check common runtime env vars
       (e.g., Claude Code / Antigravity / Copilot env markers) if `--agent` is omitted,
       falling back to validating all agents declared in `workspace.yaml`.
   - id: Q3
-    status: open
+    status: resolved
     text: >-
       Should `--format json` write to stdout only, or also support `--out <path>` for
       CI artifacts and future Neo4j conformance ingestion? Proposed: stdout by default,
       with optional `--out <path>`.
-findings: []
+findings:
+  - id: F1
+    kind: confirmation
+    text: >-
+      In the VS Code terminal, GEMINI_CLI_* and COPILOT_* variables are present in the
+      shell of Claude Code, so they identify no agent.
+  - id: F2
+    kind: bug
+    text: >-
+      agy 1.6.3 --settings replaces each permission list of the user's settings. The first
+      version of this session's allow rule therefore dropped the user's global allow rules
+      (read-cypher was refused). Fixed by D11.
+  - id: F3
+    kind: confirmation
+    text: >-
+      agy chained the startup check with other commands, which its allow rule does not
+      cover. After the text said to run it alone, both of two full startups ran it
+      cleanly.
+  - id: F4
+    kind: confirmation
+    text: >-
+      Headless agy stops at the first command it would have to ask about, so its report
+      was read from runs limited to the validation step. Claude Code completed the full
+      startup.
+  - id: F5
+    kind: confirmation
+    text: >-
+      On agy 1.6.3 a no-op write-cypher through the launcher is still refused in headless
+      mode, and the write rule still matches workspace-mcp_neo4j.
 checks:
   - id: C1
+    result: pass
     text: >-
       Pydantic conformance models (CheckStatus, ConformanceLevel, CheckResult,
       EnvironmentReport) exist with unit tests for rollup logic and JSON serialization.
   - id: C2
+    result: pass
     text: >-
       `dev-standards validate --agent <name>` checks workspace.yaml declaration,
       adapter artifacts/symlinks/plugins, AGENTS.md size, MCP validity, drift
       (`generate --check`), and adapter capability gaps.
   - id: C3
+    result: pass
     text: >-
       Human-readable text report and `--format json` output both render cleanly and
       accurately reflect PASS, WARN, FAIL, and UNKNOWN outcomes.
   - id: C4
+    result: pass
     text: >-
       Bootstrap AGENTS.md includes the 5-step non-blocking self-attestation protocol
       and remains under 18,000 bytes.
   - id: C5
+    result: pass
     text: >-
       Both Claude Code and agy run the startup self-validation cleanly on
       lifeos-codebase-session-modeling and surface accurate conformance status.
   - id: C6
+    result: pass
     text: >-
       Exit codes behave as specified in Q1 (non-blocking warnings by default, strict
       enforcement for CI).
   - id: C7
+    result: pass
     text: >-
       README, ARCHITECTURE, and Review Log updated in dev-standards; unit tests and
       session-lint pass.
-debt: []
+debt:
+  - id: T1
+    scope: this_repo
+    text: >-
+      Nothing installs the dev-standards command on a new machine.
+  - id: T2
+    scope: this_repo
+    text: >-
+      agy also loads the sibling repos' rule files and cuts them at a token budget; Phase
+      4's compact layout should help.
+  - id: T3
+    scope: this_repo
+    text: >-
+      Ingest `validate --format json` reports into Neo4j (out of scope here).
 blockers: []
-produced: []
-``` 
+produced:
+  - {kind: ADR, ref: .session/specs/adr/0005-environment-validation-and-self-attestation.md, repo: dev-standards}
+  - {kind: PythonModule, ref: dev_standards/conformance, repo: dev-standards}
+```

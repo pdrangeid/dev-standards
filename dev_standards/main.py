@@ -4,6 +4,7 @@ import typer
 from rich.console import Console
 
 from dev_standards.bases import bases_app
+from dev_standards.conformance.cli import validate
 from dev_standards.project.cli import project_app
 from dev_standards.registry.cli import registry_app
 from dev_standards.standards.cli import standards_app
@@ -17,6 +18,7 @@ app.add_typer(bases_app, name="bases")
 app.add_typer(project_app, name="project")
 app.add_typer(standards_app, name="standards")
 app.command("generate")(generate)
+app.command("validate")(validate)
 console = Console()
 logger = logging.getLogger(__name__)
 
