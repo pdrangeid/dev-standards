@@ -508,13 +508,13 @@ itself, and `setup-project.sh` stays Python-only.
 - An old checkout of `refresh-dev-standards.sh` (before `base:<name>` support) still parses a `base:ops` header's modules but fetches `base.md` and rewrites the header to plain `base`, silently moving the repo back to the Python base. Pull dev-standards before refreshing an ops repo
 - `claude/modules/infra-ops.md`'s Pi-hole v6 details (`pihole.toml`, `pihole-FTL --config`) were written from knowledge, not checked against a live v6 host; the module tells agents to confirm with `pihole -v` / `pihole -h` first
 
-- Single repos have no bootstrap layout or size gate; most of their `AGENTS.md` files (this one included) are above Antigravity's 24,000-byte cut-off, so it never sees their Project-Specific section. Not in the Phase 2 session's scope, still open
+- Single repos have no bootstrap layout or size gate; most of their `AGENTS.md` files (this one included) are above Antigravity's 24,000-byte cut-off, so it never sees their Project-Specific section. Planned as Phase 4 (see Next Steps)
 - agy's MCP write policy holds only when agy is started with `.agents/agy/launch.sh`; Copilot has no workspace-level tool deny at all (ADR-0004)
 - The `copilot` adapter is built from VS Code's docs and has not been run in VS Code. The docs don't say which folder's `.mcp.json` a multi-root window reads
 
 ### Next Steps
 
-0. **Multi-agent standards, Phase 3** — `.session/2026-12-23-dev-standards-phase3-validation-and-conformance.md` (`dev-standards validate`, self-attestation; its `id` still needs to match its filename). Merge the Phase 2 branches first. Not covered by any session yet: the bootstrap layout for single repos and retiring `claude/`
+0. **Multi-agent standards, Phase 3** — `.session/2026-12-23-dev-standards-phase3-validation-and-conformance.md` (`dev-standards validate`, self-attestation). Then Phase 4, `.session/2026-12-23-dev-standards-phase4-single-repo-and-cleanup.md` (bootstrap layout for single repos, retiring `claude/`)
 1. **Finish the session-format rollout** — `refresh-dev-standards.sh` has been run in all 13 downstream repos (2026-09-25); the results are uncommitted there. Merge `feature/workspace-parity` (it contains `feature/rollout-fixes`), re-run refresh in `lifeos-core`, `lifeos-envprofiler`, `lifeos-ingestor`, `lifeos-mcp` and `lifeos-neo4j` to repoint their dangling `GEMINI.md -> claude.md` symlinks, then commit + push each repo (`lifeos-collector` is on a `claude/…` branch, not `develop`). Then fix the `lifeos-mcp` strategic-review query (see Technical Debt)
 2. **Move or delete historical artifacts** — `claude.md.monolith` and `claude-code-session-starter.md`
 3. **Remove the `rich<14` upper-bound pin** from `pyproject.toml` and the `setup-project.sh` heredoc (see Recommendations)

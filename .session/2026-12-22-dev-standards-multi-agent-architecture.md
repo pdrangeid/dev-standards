@@ -64,7 +64,7 @@ Constraints across all three phases:
 |---|---|---|---|
 | **Phase 1** | `2026-12-22-dev-standards-phase1-canonical-and-bootstrap` | Canonical standards & bootstrap `AGENTS.md` | 4-tier classification (`Mandatory` / `Recommended` / `Optional` / `Agent-specific`), canonical vs. implementation split, `<24 KB` bootstrap `AGENTS.md` with progressive-disclosure pointers |
 | **Phase 2** | `2026-12-22-dev-standards-phase2-adapters-and-compiler` | Capability registry, adapters & drift detection | `claude` / `agy` / `copilot` adapters, `workspace.yaml` flavor/capability schema, `dev-standards generate`, `dev-standards generate --check` |
-| **Phase 3** | `2026-12-22-dev-standards-phase3-validation-and-conformance` | Startup self-validation & conformance report | `dev-standards validate`, `PASS`/`WARN`/`FAIL`/`UNKNOWN` agent self-attestation protocol, Pydantic-backed conformance report (graph-ready) |
+| **Phase 3** | `2026-12-23-dev-standards-phase3-validation-and-conformance` | Startup self-validation & conformance report | `dev-standards validate`, `PASS`/`WARN`/`FAIL`/`UNKNOWN` agent self-attestation protocol, Pydantic-backed conformance report (graph-ready) |
 
 ## Instructions
 
