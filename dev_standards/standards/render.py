@@ -1,6 +1,7 @@
 """Render the bootstrap AGENTS.md body and the on-demand standard files."""
 
 import logging
+from collections.abc import Collection
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined, TemplateError
@@ -53,18 +54,24 @@ def render_standard_file(std: Standard) -> str:
     )
 
 
-def render_bootstrap(
+def select_standards(
     root: Path,
     *,
     scope: str,
     base: str,
     modules: list[str],
-    graph_access: str = "",
-) -> tuple[str, dict[str, str]]:
-    """Return the AGENTS.md body and ``{relative path: content}`` for the details."""
+    agents: Collection[str] | None = None,
+) -> list[Standard]:
+    """The standards one consumer gets; None for ``agents`` means every runtime."""
     library = load_library(root)
     _known_or_raise(library, base, modules, root)
-    chosen = [s for s in library if s.selected(scope, base, modules)]
+    return [s for s in library if s.selected(scope, base, modules, agents)]
+
+
+def render_bootstrap(
+    root: Path, chosen: list[Standard], *, graph_access: str = ""
+) -> tuple[str, dict[str, str]]:
+    """Return the AGENTS.md body and ``{relative path: content}`` for the details."""
     detailed = [s for s in chosen if s.meta.load_mode is LoadMode.on_demand]
 
     def section(name: Section) -> list[Standard]:

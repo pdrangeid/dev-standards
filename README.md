@@ -260,12 +260,15 @@ generated from a single `workspace.yaml`; nothing else is hand-maintained.
 ```sh
 # Preferred
 uv run dev-standards workspace new ~/workspaces/my-effort --from workspace.yaml
-uv run dev-standards workspace render ~/workspaces/my-effort
-uv run dev-standards workspace check ~/workspaces/my-effort
+uv run dev-standards generate ~/workspaces/my-effort           # after editing workspace.yaml
+uv run dev-standards generate ~/workspaces/my-effort --check   # report drift, write nothing
 
 # Fallback (venv activated)
-dev-standards workspace check ~/workspaces/my-effort
+dev-standards generate ~/workspaces/my-effort --check
 ```
+
+`workspace render` and `workspace check` still work and do exactly the same as `generate` and
+`generate --check`.
 
 The commands need a dev-standards checkout installed editable
 (`uv pip install -e .[dev]`) because the workspace `AGENTS.md` is composed from the local
@@ -314,6 +317,7 @@ when the rendered files have drifted from the yaml, so it is safe to run in CI o
 | `CLAUDE.md`, `.mcp.json`, `.env.example` | Fully generated, overwritten every render | No — change `workspace.yaml` |
 | `.claude/settings.json` | Merged | Yes — only `enableAllProjectMcpServers` and this workspace's MCP write-tool deny entries are managed; other keys and deny rules survive |
 | `.claude/settings.local.json` | Merged (gitignored, machine-specific) | Yes — only `permissions.additionalDirectories` is replaced; other keys survive |
+| `.dev-standards-manifest.json` | Generated, committed | No |
 | `.gitignore` | Required lines appended if missing | Yes — nothing is removed |
 | `.session/_template.md`, `.session/specs/adr/_template.md` | Generated from `claude/` | No — canonical copies, replaced on render |
 | `.session/specs/adr/index.md`, `.session/archive/` | Created if missing | Yes — never overwritten |
@@ -333,6 +337,49 @@ project `AGENTS.md` files, and a workspace is refreshed with `render`.
 
 `.mcp.json` embeds the absolute workspace path (for `--env-file`), so it changes when the
 workspace is re-rendered on another machine — commit the result or leave it, as you prefer.
+
+### Agent flavors (`generate`)
+
+`workspace.yaml` says which agents the workspace is for. Only their files are generated:
+
+```yaml
+agents:
+  enabled: [claude, agy, copilot]   # default: [claude]
+  agy:
+    mcp_write_policy: ask           # ask | deny; writes are always denied without graph.allow_writes
+  copilot:
+    emit_code_workspace: true       # <name>.code-workspace with the sibling repos
+    emit_vscode_mcp_shim: false     # .vscode/mcp.json for older VS Code
+    emit_instructions_pointer: false
+
+capabilities:                       # what this workspace needs; gaps are reported, not fatal
+  permission_enforcement: {required: true}
+```
+
+| Agent | Files |
+|---|---|
+| all | `AGENTS.md`, `docs/standards/` (bootstrap layout), `.mcp.json` |
+| `claude` | `CLAUDE.md`, `.claude/settings.json`, `.claude/settings.local.json` |
+| `agy` | `.agents/plugins/workspace-mcp/` (its `mcp_config.json` links to `.mcp.json`), `.agents/agy/launch.sh`, `.agents/agy/settings.json` |
+| `copilot` | `<name>.code-workspace`, optionally `.vscode/mcp.json` and `.github/copilot-instructions.md` |
+
+- **Start agy with `.agents/agy/launch.sh`.** It mounts the sibling repos and applies the MCP
+  write policy for that session. agy has no workspace permission file, so a plain `agy` skips
+  both. Your global agy settings are never touched; to put the rules there yourself, copy them
+  from `.agents/agy/settings.json`. agy names the server `workspace-mcp_<server>` in rules.
+- **Copilot cannot be denied an MCP tool from a workspace file.** Set `graph.read_only: true`
+  when writes must be impossible.
+- `--agents copilot` (or `claude,agy`) replaces `agents.enabled` for one run. It leaves the files
+  of the other enabled agents alone.
+- When you remove an agent from `enabled`, the next `generate` deletes its files, and takes only
+  our own keys out of JSON files you share with it. `--check` lists them as `stale` first.
+- `--check` never writes. It exits 1 on drift and names the canonical source that caused it.
+- `.dev-standards-manifest.json` records the managed files and source hashes. Commit it.
+- Files with machine-specific paths are gitignored, so run `generate` once in a fresh clone.
+- With `agy` enabled, an `AGENTS.md` of 24,000 bytes or more is an error in either layout.
+
+Each agent is one adapter in `dev_standards/adapters/`, with its capabilities pinned to a tested
+version. See ADR-0004.
 
 ### Bootstrap layout (compact `AGENTS.md`)
 
@@ -479,7 +526,7 @@ uv run dev-standards standards size path/to/AGENTS.md  # warn > 18,000 bytes, ex
 python -m dev_standards.main standards lint
 ```
 
-`claude/` still feeds single repos and full-layout workspaces, so until the Phase 2 compiler
+`claude/` still feeds single repos and full-layout workspaces, so until a later phase
 replaces it a rule change goes in **both** places. `standards lint` fails when a `claude/`
 fragment changed without being ported; port it, then run `dev-standards standards lock`.
 
@@ -492,7 +539,8 @@ dev-standards/
 ├── dev_standards/
 │   ├── main.py              # typer app; `workspace`, `registry`, `bases`, `project`, `standards` sub-apps
 │   ├── standards/           # `dev-standards standards` lint / size / lock; bootstrap renderer
-│   ├── workspace/           # `dev-standards workspace` new / render / check
+│   ├── adapters/            # one module per agent runtime (claude, agy, copilot)
+│   ├── workspace/           # `dev-standards generate`; `workspace` new / render / check
 │   ├── registry/            # `dev-standards registry` generate / add / refresh / rollup / check
 │   ├── project/             # `dev-standards project new` (bootstrap a repo into a workspace)
 │   └── session_schema/      # `session-lint` and `session-schema export`

@@ -30,13 +30,16 @@ workspace.yaml ──load/validate──▶ Workspace (pydantic)
                                        │
 claude/base[-<name>].md ─┐             ▼
 claude/modules/<m>.md ───┼─▶ compose ─▶ plan_render(ws, root) ──▶ {relpath: content}
-claude/modules/workspace.md ┘             ▲                          │
-existing AGENTS.md, settings.local.json ──┘ (read, to preserve)      ├─▶ apply_plan (render, new)
-                                                                     └─▶ diff_plan  (check)
+claude/modules/workspace.md ┘         ▲   ▲   ▲                      │
+adapters (each enabled agent) ────────┘   │   │                      ├─▶ apply_plan (generate, new)
+existing files (read, to preserve) ───────┘   │                      └─▶ diff_plan  (generate --check)
+.dev-standards-manifest.json (last generate) ─┘
 ```
 
-`render` and `check` are built on the same plan, so a render followed by a check cannot
-disagree, and a second render is a no-op.
+`generate` and `generate --check` (also `workspace render` / `check`) are built on the same plan,
+so a generate followed by a check cannot disagree, and a second generate is a no-op. An adapter
+returns text, a `Link` or a `Script`; `release` says what stays of a file when its agent is turned
+off. The manifest supplies the stale files and the cause of each difference (see ADR-0004).
 
 ## Data Flow (bootstrap layout)
 
@@ -52,8 +55,7 @@ standards/canonical/**, agent-specific/*  ──load_library (validate)──▶
 
 Both layouts go through the same `plan_render`. A plan value of `None` means the file must not
 exist: that is how a deselected standard is removed, and only files that start with the
-generated marker are ever removed. `claude/` and `standards/` hold the same rules until
-Phase 2; `legacy.lock.yaml` and the `sources` coverage check keep them in step (see ADR-0003).
+generated marker are ever removed. `claude/` and `standards/` hold the same rules for now; `legacy.lock.yaml` and the `sources` coverage check keep them in step (see ADR-0003).
 
 ## Data Flow (project new)
 
@@ -88,7 +90,7 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `scripts/refresh-dev-standards.sh` | Update a project's `AGENTS.md` and `.session/` scaffold | Header's `base` / `base:<name>` picks the base file; split on `## Project-Specific`; legacy `claude.md` migration; templates fetched before any write, replaced if different; `index.md` / `archive/` created only if missing |
 | `claude/` | Fragment library | Built `base.md` / `base-ops.md`, their `base-src/` sources, `modules/*.md`, session and ADR templates |
 | `dev_standards/bases.py` | Build the bases | `base-src/<name>.md` + `common.md` → `base.md` (python) or `base-<name>.md`; `bases build` / `bases check`; `base_filename()` is the one name→file map (mirrored by the refresh script) |
-| `dev_standards/main.py` | CLI entry point | Typer app; registers the `workspace`, `registry`, `bases`, `project` and `standards` sub-apps (`session-lint` / `session-schema` are separate console scripts) |
+| `dev_standards/main.py` | CLI entry point | Typer app; registers `generate` and the `workspace`, `registry`, `bases`, `project` and `standards` sub-apps (`session-lint` / `session-schema` are separate console scripts) |
 | `standards/` (repo root) | Canonical standards library | Agent-neutral Markdown + YAML frontmatter; `agent-specific/` for one runtime; Jinja2 bootstrap template |
 | `standards/models.py` | Standard metadata schema | Pydantic `StandardMeta`: 4-tier `classification`, `load_mode`, `base`/`module` selection; bootstrap must be mandatory and have a `section`, on-demand needs `read_when` |
 | `standards/library.py` | Load and lint the library | Folder vs. metadata, agent names in canonical text, tier markers, legacy coverage and hash lock |
@@ -96,8 +98,11 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `standards/cli.py` | `standards lint/size/lock` | Exit 1 on problems; plain `SUMMARY` log line |
 | `workspace/models.py` | Validate `workspace.yaml` | Pydantic; absolute `repos_root`, optional `graph` (required when a Neo4j MCP server is listed), `standards.base` (default `python`), `standards.layout` (`full` \| `bootstrap`), `graph.database` (default `neo4j`) vs. informational `graph.profile`, `allow_writes` needs `read_only: false`, repo dirs exist, pinned MCP version; `KNOWN_SERVERS` env/tool contract |
 | `workspace/fragments.py` | Compose standards | Resolve `claude/` (option → `$DEV_STANDARDS_CLAUDE_DIR` → checkout); selected base + modules; workspace rules (Graph access section only when `graph` is set) |
+| `adapters/` | One module per agent runtime | `AdapterSpec` (native / emulated / unsupported, tested version, `run` or `docs` evidence); `render`, `gitignore`, `owns`, `release`; `capability_gaps` |
+| `workspace/manifest.py` | `.dev-standards-manifest.json` | Relative paths + source hashes; paths outside the workspace rejected |
+| `workspace/generate.py` | `generate [--agents] [--check]` | Shared by `workspace render/check`; `.mcp.json` portability, size budget, capability gaps; plain `SUMMARY` log line |
 | `workspace/registry.py` | Repo descriptions | `<repo>_registry.yaml` then aggregate `registry.yaml`, field `purpose` |
-| `workspace/render.py` | Desired-state engine | Pure plan; marker-region merge; `settings.json` / `settings.local.json` merges; `.session/` scaffold (templates owned, ADR index + archive create-only); plan → apply / diff; bootstrap layout adds `docs/standards/` and a create-only `docs/STATUS.md` |
+| `workspace/render.py` | Desired-state engine | Plan without writes; marker-region merge; agent files from the adapters; stale files and drift causes from the manifest; `.session/` scaffold (templates owned, ADR index + archive create-only); plan → apply / diff; bootstrap layout adds `docs/standards/` and a create-only `docs/STATUS.md` |
 | `workspace/cli.py` | `workspace new/render/check` | `new` validates first, then `create_workspace`: git init on `main`, render, commit, check out `develop` |
 | `project/cli.py` | `project new` | Validates arguments; plan pass (dry run) then confirmation for GitHub / hub / existing-workspace changes (`--yes` skips); run pass stops at the first failed step; plain `SUMMARY` log line |
 | `project/steps.py` | The five bootstrap steps | Done-state check first (D6); `Runner.run` never executes in a dry run; commits only on `develop` / `feature/*`; ops scaffold reuses `refresh-dev-standards.sh` with `DEV_STANDARDS_RAW=file://…` (D7); python delegates to `setup-project.sh` with `PROJECTS_DIR` |
@@ -119,7 +124,8 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 dev-standards/
 ├── dev_standards/
 │   ├── main.py
-│   ├── workspace/           # models, fragments, registry (consumer), render, cli
+│   ├── adapters/            # base (protocol), models, claude, agy, copilot
+│   ├── workspace/           # models, fragments, registry (consumer), manifest, render, generate, cli
 │   ├── registry/            # models, generate, hub, cli (the producer side)
 │   ├── standards/           # models, library, render, cli (canonical standards)
 │   ├── project/             # cli, steps, ops_scaffold, yaml_edit (`project new`)

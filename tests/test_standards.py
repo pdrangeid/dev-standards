@@ -21,6 +21,7 @@ from dev_standards.standards.render import (
     GENERATED_MARK,
     WARN_BYTES,
     render_bootstrap,
+    select_standards,
     size_status,
 )
 
@@ -180,9 +181,8 @@ SECTIONS = [
 
 
 def _render(base="python", modules=("neo4j",), **kw):
-    return render_bootstrap(
-        ROOT, scope="workspace", base=base, modules=list(modules), **kw
-    )
+    chosen = select_standards(ROOT, scope="workspace", base=base, modules=list(modules))
+    return render_bootstrap(ROOT, chosen, **kw)
 
 
 def test_bootstrap_has_the_five_sections_in_order():
