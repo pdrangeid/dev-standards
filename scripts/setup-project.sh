@@ -412,9 +412,11 @@ line-length = 88
 
 [tool.ruff]
 line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
 ignore = []
-target-version = "py311"
 
 [tool.pytest.ini_options]
 minversion = "7.0"
@@ -427,6 +429,7 @@ echo "✅ pyproject.toml created"
 # main.py stub — typer app, rich console, --debug flag, logging setup
 write_file "$PROJECT_DIR/$PACKAGE_NAME/main.py" << MAINPY
 import logging
+
 import typer
 from rich.console import Console
 
