@@ -6,3 +6,4 @@
 |---|---|---|---|
 | [0001](0001-governed-graph-extractable-session-files.md) | Governed, graph-extractable session files | accepted | 2026-09-25 |
 | [0002](0002-project-new-is-the-bootstrap-entry-point.md) | `project new` is the bootstrap entry point; setup-project.sh stays Python-only | accepted | 2026-12-16 |
+| [0003](0003-canonical-standards-and-bootstrap-agents-md.md) | Canonical agent-neutral standards behind a compact bootstrap AGENTS.md | accepted | 2026-12-22 |

@@ -7,6 +7,7 @@ for the graph analytics ecosystem. Provides:
 - **`setup-project.sh`** — scaffold a new Python project (repo, venv, structure, `AGENTS.md`)
 - **`refresh-dev-standards.sh`** — pull updated standards into an existing project's `AGENTS.md` (and self-migrate legacy `claude.md` projects on first run)
 - **`claude/`** — modular `AGENTS.md` content (base + project-type modules)
+- **`standards/`** — the same rules as agent-neutral canonical standards, behind the compact bootstrap `AGENTS.md`
 - **`project-templates/`** — reusable config and architecture stubs
 
 ---
@@ -321,7 +322,7 @@ when the rendered files have drifted from the yaml, so it is safe to run in CI o
 
 The hand-written `## Notes` section at the end of `AGENTS.md` is where a workspace keeps its
 own Next Steps, Technical Debt and Review Log (a new workspace starts with those three
-headings). It plays the role `## Project-Specific` plays in a single repo.
+headings; the bootstrap layout below moves them out). It plays the role `## Project-Specific` plays in a single repo.
 
 `AGENTS.md` uses these regions: `header`, `standards` (base + selected modules, from `claude/`),
 `workspace-rules` (from `claude/modules/workspace.md`), and `repo-map`. Each repo's
@@ -332,6 +333,29 @@ project `AGENTS.md` files, and a workspace is refreshed with `render`.
 
 `.mcp.json` embeds the absolute workspace path (for `--env-file`), so it changes when the
 workspace is re-rendered on another machine — commit the result or leave it, as you prefer.
+
+### Bootstrap layout (compact `AGENTS.md`)
+
+Antigravity cuts an auto-loaded rule file off at 24,000 bytes, and the default `full` layout
+is larger than that. Set the layout in `workspace.yaml` and render:
+
+```yaml
+standards:
+  modules: [neo4j]
+  layout: bootstrap          # default: full
+```
+
+| File | Content | Ownership |
+|---|---|---|
+| `AGENTS.md` | Environment check, context to load, mandatory principles, pointers, session protocol, repo map (under 10 KB in the pilot) | Marker regions generated |
+| `docs/standards/*.md` | The detailed standards for the selected base and modules, read on demand | Generated; removed when no longer selected |
+| `docs/STATUS.md` | Next Steps and Technical Debt | Yours; created if missing |
+| `.session/archive/review-log-<year>.md` | Review Log, appended directly (no rotation) | Yours |
+
+When you switch an existing workspace, move its Next Steps, Technical Debt and Review Log out
+of `## Notes` by hand; `render` never edits hand-written text. `render` and `check` warn when
+`AGENTS.md` is above 18,000 bytes, and with this layout they exit 1 at 24,000 or more.
+Single repos refreshed by `refresh-dev-standards.sh` still get the full layout.
 
 ---
 
@@ -430,16 +454,54 @@ uv run session-schema export --out schemas/   # regenerate the JSON Schemas afte
 
 ---
 
+## Canonical Standards (`standards/`)
+
+Each file in `standards/canonical/` states what must hold, without naming any agent runtime.
+Runtime-specific rules go in `standards/agent-specific/`. The YAML frontmatter is validated by
+a Pydantic model (`dev_standards/standards/models.py`):
+
+| Key | Meaning |
+|---|---|
+| `id`, `title`, `summary`, `order` | Identity (`std-…`), one-line summary, sort order |
+| `classification` | `mandatory`, `recommended`, `optional` or `agent-specific`. A rule or heading that differs from its file ends in `_(recommended)_` or `_(optional)_` |
+| `load_mode` | `bootstrap` (compiled into `AGENTS.md`; must be mandatory) or `on-demand` |
+| `applies_to` | `code`, `workspace` |
+| `base` / `module` | Only for that base or module; neither means everyone |
+| `section` / `read_when` | Bootstrap: its `AGENTS.md` section. On-demand: completes "Read before …" |
+| `sources` | The `claude/` sections it was derived from |
+
+```sh
+# Preferred
+uv run dev-standards standards lint                  # schema, neutrality, legacy coverage
+uv run dev-standards standards size path/to/AGENTS.md  # warn > 18,000 bytes, exit 1 at >= 24,000
+
+# Fallback (venv activated)
+python -m dev_standards.main standards lint
+```
+
+`claude/` still feeds single repos and full-layout workspaces, so until the Phase 2 compiler
+replaces it a rule change goes in **both** places. `standards lint` fails when a `claude/`
+fragment changed without being ported; port it, then run `dev-standards standards lock`.
+
+---
+
 ## Repository Structure
 
 ```
 dev-standards/
 ├── dev_standards/
-│   ├── main.py              # typer app; `workspace`, `registry`, `bases`, `project` sub-apps
+│   ├── main.py              # typer app; `workspace`, `registry`, `bases`, `project`, `standards` sub-apps
+│   ├── standards/           # `dev-standards standards` lint / size / lock; bootstrap renderer
 │   ├── workspace/           # `dev-standards workspace` new / render / check
 │   ├── registry/            # `dev-standards registry` generate / add / refresh / rollup / check
 │   ├── project/             # `dev-standards project new` (bootstrap a repo into a workspace)
 │   └── session_schema/      # `session-lint` and `session-schema export`
+├── standards/
+│   ├── canonical/bootstrap/ # Rules compiled into the bootstrap AGENTS.md
+│   ├── canonical/detailed/  # Standards copied to docs/standards/ and read on demand
+│   ├── agent-specific/      # Rules for one agent runtime
+│   ├── templates/           # AGENTS.bootstrap.md.j2
+│   └── legacy.lock.yaml     # Hashes of the claude/ fragments when last ported
 ├── schemas/                 # generated session-{header,ledger}.v1.schema.json (committed)
 ├── docs/
 │   └── registry-schema.md   # the registry file contract

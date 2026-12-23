@@ -1,0 +1,12 @@
+# sha256 of each legacy claude/ fragment when it was last ported here.
+# Written by `dev-standards standards lock`.
+claude/base-src/common.md: fa09fa7b25be282dafad5564397ae83bc2bee39e6a888e4a7350057499467eae
+claude/base-src/ops.md: 0806305405c1429f5f0f9bcc904a812f4f8ff7c3772d336c6cf7256cd873053d
+claude/base-src/python.md: 74874a7f536fa5a99aeba68be0b94dd0b185d6e736c830797d13d35510dbf9e6
+claude/modules/ast-analyzer.md: c90d2e5ce9cbd4cb4b3aa90efd4d6c2221b8b322b9a23ce76b64527a91781c43
+claude/modules/infra-ops.md: 0e4335e334dddbb70f7c6bb9d26516f1d8fe2656fcb293d8040fe919ea3619e4
+claude/modules/live-exporter.md: 44ab9ced7f81358a8ba932617b9e8ad9fdeb89b5c6b1bfba90a0d25cf3ea0cd8
+claude/modules/llm.md: be36336f689075da9fdc8c0a20917234b5e9e369b7701ff1a9434a5152e0df56
+claude/modules/manifest-analyzer.md: 627eaabfdcface87a8bb7935d1c7aebe5b450873a9e6e00c28e3785c5c952419
+claude/modules/neo4j.md: 252887b449d4737271138977980d1a658cc32b38084dcd8c57818194adb57f4f
+claude/modules/workspace.md: 7a1efa6e7e73d5278f4ac52e69ebf94f84b796c17cdfc427dfe7e12dfbf673f7

@@ -18,7 +18,10 @@ dev-standards workspace check ~/workspaces/my-effort --debug
 | `dev-standards project new <name>` | `--base python\|ops` and `--purpose` (required); exactly one of `--workspace PATH` / `--new-workspace PATH`; `--modules`, `--graph-from`, `--env-from`, `--repos-root`, `--session-topic`, `--package`, `--owner`, `--hub`, `--public`, `--no-github`, `--generate-registry`, `--fragments-dir`, `--dry-run`, `--yes`, `--debug` | Create the GitHub repo, scaffold, register, add to a workspace, draft the first session file. Each step skips when already done; asks before outward changes unless `--yes` |
 | `dev-standards workspace new <path>` | `--from workspace.yaml` (required), `--no-commit`, `--fragments-dir`, `--debug` | Validate the yaml, create the folder, `git init` on `main`, render, copy `.session/_template.md`, make the first commit, check out `develop` |
 | `dev-standards workspace render [<path>]` | `--fragments-dir`, `--debug` | Re-render generated files after editing `workspace.yaml`; hand-written `AGENTS.md` sections and unrelated `settings.local.json` keys are preserved |
-| `dev-standards workspace check [<path>]` | `--fragments-dir`, `--debug` | Validate the yaml and report drift between it and the rendered files; exits 1 on drift |
+| `dev-standards workspace check [<path>]` | `--fragments-dir`, `--debug` | Validate the yaml and report drift between it and the rendered files; exits 1 on drift, or when a bootstrap-layout `AGENTS.md` is 24,000 bytes or more |
+| `dev-standards standards lint` | `--standards-dir`, `--debug` | Validate `standards/`: frontmatter schema, no agent names in canonical text, tier markers, coverage of every `claude/` section; exits 1 on problems |
+| `dev-standards standards size <AGENTS.md>...` | `--debug` | Byte budget: warn above 18,000, exit 1 at 24,000 or more |
+| `dev-standards standards lock` | `--standards-dir`, `--debug` | Record the `claude/` fragment hashes after porting a change to `standards/` |
 | `dev-standards registry generate [<path>]` | `--llm-cmd`, `--force`, `--debug` | Generate or refresh `<repo>_registry.yaml` at the repo root (no LLM call if the source docs are unchanged) |
 | `dev-standards registry add [<path>]` | `--hub`, `--llm-cmd`, `--no-generate`, `--force`, `--debug` | Register a repo in the hub: generate its file if missing, symlink it, rebuild the rollup |
 | `dev-standards registry refresh` | `--hub`, `--llm-cmd`, `--force`, `--debug` | Regenerate every linked repo (skipping unchanged), then the rollup; exits 1 if any repo failed |
@@ -66,5 +69,9 @@ config) uses the ops base instead: start its `AGENTS.md` header with
 
 After editing `claude/base-src/`, rebuild the base files with
 `uv run dev-standards bases build` (`bases check` exits 1 if they are stale).
+
+A workspace with `standards.layout: bootstrap` in `workspace.yaml` takes its rules from
+`standards/` instead (see `README.md`, `### Bootstrap layout`). A changed rule in `claude/`
+must also be ported there; `dev-standards standards lint` fails until it is.
 
 See `README.md` for full scaffolding and refresh examples.

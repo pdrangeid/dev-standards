@@ -6,6 +6,7 @@ from rich.console import Console
 from dev_standards.bases import bases_app
 from dev_standards.project.cli import project_app
 from dev_standards.registry.cli import registry_app
+from dev_standards.standards.cli import standards_app
 from dev_standards.workspace.cli import workspace_app
 
 app = typer.Typer()
@@ -13,6 +14,7 @@ app.add_typer(workspace_app, name="workspace")
 app.add_typer(registry_app, name="registry")
 app.add_typer(bases_app, name="bases")
 app.add_typer(project_app, name="project")
+app.add_typer(standards_app, name="standards")
 console = Console()
 logger = logging.getLogger(__name__)
 
