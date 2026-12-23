@@ -43,6 +43,9 @@ class AdapterSpec(BaseModel):
     evidence: Literal["run", "docs"]
     capabilities: dict[CapabilityName, CapabilitySupport]
     notes: dict[CapabilityName, str] = Field(default_factory=dict)
+    # Set by the runtime in the shells it starts. Only a marker seen on a real run.
+    env_marker: str | None = None
+    version_command: tuple[str, ...] = ()
 
     @model_validator(mode="after")
     def _complete(self) -> "AdapterSpec":

@@ -100,7 +100,8 @@ def test_manifest_defaults_and_capabilities(make_yaml):
 )
 def test_agy_write_policy(plan, overrides, expected):
     settings = json.loads(plan("agy", **overrides)[".agents/agy/settings.json"])
-    assert settings["permissions"] == expected
+    allow = {"allow": ["command(dev-standards validate)"]}  # the startup check
+    assert settings["permissions"] == allow | expected
 
 
 def test_agy_plugin_links_to_the_shared_mcp_file(plan):
@@ -119,14 +120,19 @@ def test_agy_launcher_runs_with_repos_settings_and_arguments(
     root = tmp_path / "a workspace"
     script = root / ".agents/agy/launch.sh"
     script.parent.mkdir(parents=True)
-    script.write_text(plan("agy")[".agents/agy/launch.sh"])
+    files = plan("agy")
+    script.write_text(files[".agents/agy/launch.sh"])
+    script.with_name("settings.json").write_text(files[".agents/agy/settings.json"])
     fake = tmp_path / "bin/agy"
     fake.parent.mkdir()
     fake.write_text('#!/bin/sh\nprintf "%s\\n" "$PWD" "$@"\n')
     fake.chmod(0o755)
     out = subprocess.run(
         ["bash", str(script), "-p", "two words"],
-        env={"PATH": f"{fake.parent}:{os.environ['PATH']}"},
+        env={
+            "PATH": f"{fake.parent}:{os.environ['PATH']}",
+            "HOME": str(tmp_path),
+        },
         cwd="/",
         capture_output=True,
         text=True,
@@ -139,7 +145,7 @@ def test_agy_launcher_runs_with_repos_settings_and_arguments(
         "--add-dir",
         str(repos_root / "repo-b"),
         "--settings",
-        str(root / ".agents/agy/settings.json"),
+        json.dumps(json.loads(files[".agents/agy/settings.json"])),
         "-p",
         "two words",
     ]

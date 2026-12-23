@@ -41,6 +41,19 @@ so a generate followed by a check cannot disagree, and a second generate is a no
 returns text, a `Link` or a `Script`; `release` says what stays of a file when its agent is turned
 off. The manifest supplies the stale files and the cause of each difference (see ADR-0004).
 
+## Data Flow (validate)
+
+```
+workspace.yaml ─▶ Workspace ─┐
+files on disk ───────────────┼─▶ conformance/checks ─▶ CheckResult… ─▶ EnvironmentReport ─▶ text / JSON
+plan_render + diff_plan ─────┤     (per agent)                          (overall is derived)
+AgentAdapter.validate, spec ─┘
+```
+
+`validate` reuses the generate plan, so it cannot disagree with `generate --check`. Checks that
+only one runtime needs live in that runtime's adapter. Text and JSON render the same models, which
+carry stable ids for a later graph ingestion (see ADR-0005).
+
 ## Data Flow (bootstrap layout)
 
 ```
@@ -90,7 +103,7 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `scripts/refresh-dev-standards.sh` | Update a project's `AGENTS.md` and `.session/` scaffold | Header's `base` / `base:<name>` picks the base file; split on `## Project-Specific`; legacy `claude.md` migration; templates fetched before any write, replaced if different; `index.md` / `archive/` created only if missing |
 | `claude/` | Fragment library | Built `base.md` / `base-ops.md`, their `base-src/` sources, `modules/*.md`, session and ADR templates |
 | `dev_standards/bases.py` | Build the bases | `base-src/<name>.md` + `common.md` → `base.md` (python) or `base-<name>.md`; `bases build` / `bases check`; `base_filename()` is the one name→file map (mirrored by the refresh script) |
-| `dev_standards/main.py` | CLI entry point | Typer app; registers `generate` and the `workspace`, `registry`, `bases`, `project` and `standards` sub-apps (`session-lint` / `session-schema` are separate console scripts) |
+| `dev_standards/main.py` | CLI entry point | Typer app; registers `generate`, `validate` and the `workspace`, `registry`, `bases`, `project` and `standards` sub-apps (`session-lint` / `session-schema` are separate console scripts) |
 | `standards/` (repo root) | Canonical standards library | Agent-neutral Markdown + YAML frontmatter; `agent-specific/` for one runtime; Jinja2 bootstrap template |
 | `standards/models.py` | Standard metadata schema | Pydantic `StandardMeta`: 4-tier `classification`, `load_mode`, `base`/`module` selection; bootstrap must be mandatory and have a `section`, on-demand needs `read_when` |
 | `standards/library.py` | Load and lint the library | Folder vs. metadata, agent names in canonical text, tier markers, legacy coverage and hash lock |
@@ -98,7 +111,10 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `standards/cli.py` | `standards lint/size/lock` | Exit 1 on problems; plain `SUMMARY` log line |
 | `workspace/models.py` | Validate `workspace.yaml` | Pydantic; absolute `repos_root`, optional `graph` (required when a Neo4j MCP server is listed), `standards.base` (default `python`), `standards.layout` (`full` \| `bootstrap`), `graph.database` (default `neo4j`) vs. informational `graph.profile`, `allow_writes` needs `read_only: false`, repo dirs exist, pinned MCP version; `KNOWN_SERVERS` env/tool contract |
 | `workspace/fragments.py` | Compose standards | Resolve `claude/` (option → `$DEV_STANDARDS_CLAUDE_DIR` → checkout); selected base + modules; workspace rules (Graph access section only when `graph` is set) |
-| `adapters/` | One module per agent runtime | `AdapterSpec` (native / emulated / unsupported, tested version, `run` or `docs` evidence); `render`, `gitignore`, `owns`, `release`; `capability_gaps` |
+| `adapters/` | One module per agent runtime | `AdapterSpec` (native / emulated / unsupported, tested version, `run` or `docs` evidence); `render`, `gitignore`, `owns`, `release`, `validate`; `capability_gaps`; the agy launcher merges the user's permission lists |
+| `conformance/models.py` | Report schema | `CheckStatus`, `CheckResult`, `EnvironmentReport` (unique check ids, derived `overall`), `ConformanceReport` envelope |
+| `conformance/checks.py` | The checks | Declaration, runtime version, repos, `AGENTS.md`, standards, MCP, drift, capabilities, then the adapter's own; agent detection from verified env markers |
+| `conformance/cli.py` | `validate` | Text / JSON output, exit codes, guarded `--out`; plain `SUMMARY` log line |
 | `workspace/manifest.py` | `.dev-standards-manifest.json` | Relative paths + source hashes; paths outside the workspace rejected |
 | `workspace/generate.py` | `generate [--agents] [--check]` | Shared by `workspace render/check`; `.mcp.json` portability, size budget, capability gaps; plain `SUMMARY` log line |
 | `workspace/registry.py` | Repo descriptions | `<repo>_registry.yaml` then aggregate `registry.yaml`, field `purpose` |
@@ -126,6 +142,7 @@ dev-standards/
 │   ├── main.py
 │   ├── adapters/            # base (protocol), models, claude, agy, copilot
 │   ├── workspace/           # models, fragments, registry (consumer), manifest, render, generate, cli
+│   ├── conformance/         # models, checks, cli (`validate`)
 │   ├── registry/            # models, generate, hub, cli (the producer side)
 │   ├── standards/           # models, library, render, cli (canonical standards)
 │   ├── project/             # cli, steps, ops_scaffold, yaml_edit (`project new`)

@@ -1,10 +1,22 @@
 ## 1. Environment validation
 
-`dev-standards validate` does not exist yet, so check this by hand before you start:
+This file being on disk does not prove that you loaded it, or that your tools are set up.
+At the start of a session, before you change anything:
 
-- This file loaded whole. The generated part ends with the line `End of bootstrap standards.`
-  If you cannot see that line, your runtime cut the file off: read `AGENTS.md` from disk.
-- The files listed in section 4 exist. If one is missing, say so instead of guessing its rules.
+1. **Identify your runtime** and run `dev-standards validate` in this folder. Run it alone,
+   not chained or piped: only the plain command is pre-approved. If its report is not about
+   you, run it again with `--agent <your runtime>`. If it is not found or not allowed, say
+   so and do steps 2 and 3 by hand.
+2. **Confirm what no tool can see:** the generated part of this file ends with the line
+   `End of bootstrap standards.` If you cannot see that line, your runtime cut the file
+   off: read `AGENTS.md` from disk.
+3. **Name the standards** in section 4 that apply to the task. If one of those files is
+   missing, say so instead of guessing its rules.
+4. **Report** in a few lines: the overall result, every `FAIL` and `WARN`, and any
+   capability you lack. `UNKNOWN` means nobody has verified it. Never report it, or a check
+   you did not run, as passed.
+5. **Warn, then continue.** A gap does not block the session, but the user must hear about
+   it before your first change. Offer the fix; do not apply it unasked.
 
 ## 2. Load context first
 {% for std in context_loading %}

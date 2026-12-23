@@ -34,7 +34,7 @@ def fail(e: Exception) -> "typer.Exit":
     return typer.Exit(1)
 
 
-def parse_agents(value: str | None) -> list[str] | None:
+def parse_agents(value: str | None, option: str = "--agents") -> list[str] | None:
     """Parse ``--agents a,b``; None means "use workspace.yaml"."""
     if value is None:
         return None
@@ -42,7 +42,7 @@ def parse_agents(value: str | None) -> list[str] | None:
     unknown = [n for n in names if n not in ADAPTERS]
     if unknown or not names:
         raise WorkspaceError(
-            f"--agents {value!r}: use one or more of {', '.join(ADAPTERS)}"
+            f"{option} {value!r}: use one or more of {', '.join(ADAPTERS)}"
         )
     return names
 
