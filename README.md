@@ -225,6 +225,26 @@ the rest of `## Project-Specific`, and runs `generate`. If anything is in the wa
 writing. A repo that is still too big afterwards is migrated, but the command lists its biggest
 sections and exits 1.
 
+If `AGENTS.md` is still too large after migration, commit the migration, then ask an LLM to
+suggest what to move. Sample prompt:
+
+```text
+AGENTS.md is too large. Get it under 18,000 bytes by trimming only
+## Project-Specific; don't touch the GENERATED regions.
+
+- Keep short rules that every session needs.
+- Move reference detail word for word: design and data flow to ARCHITECTURE.md,
+  the rest to docs/<topic>.md. Don't summarize or drop anything.
+- If the target already covers it, or the text contradicts the code, list it
+  for me instead of merging or deleting it.
+- Replace each moved section with one line: "Before changing X, read docs/Y.md".
+- If a moved section contains a must-follow rule, keep that rule in AGENTS.md too.
+
+Show me the plan (section, size, destination) before editing. Afterwards, check that
+no text was lost, run `dev-standards generate --check` and `dev-standards validate`,
+and commit on a feature branch.
+```
+
 ### Repos that are not migrated yet
 
 `scripts/refresh-dev-standards.sh` still works on them, including the older `claude.md` files. Its
