@@ -8,6 +8,7 @@ import typer
 from rich.console import Console
 
 from dev_standards.logging_setup import configure_logging
+from dev_standards.standards.render import FAIL_BYTES, WARN_BYTES, size_status
 
 from .fragments import resolve_fragments_dir
 from .models import Workspace, WorkspaceError, load_workspace
@@ -33,6 +34,27 @@ def _fail(e: WorkspaceError) -> "typer.Exit":
     logger.error(str(e))
     console.print(f"[bold red]❌ {e}[/bold red]")
     return typer.Exit(1)
+
+
+def _report_size(ws: Workspace, agents_md: str) -> bool:
+    """Check the AGENTS.md byte budget; return False if it must fail the command.
+
+    The limit is enforced only for the bootstrap layout. A full layout is over it by
+    design, so there it is only a warning.
+    """
+    size, status = size_status(agents_md)
+    if status == "ok":
+        return True
+    enforced = status == "fail" and ws.standards.layout == "bootstrap"
+    limit = FAIL_BYTES if status == "fail" else WARN_BYTES
+    message = f"AGENTS.md is {size:,} bytes (limit {limit:,})"
+    if enforced:
+        logger.error(message)
+        console.print(f"[bold red]❌ {message}[/bold red]")
+        return False
+    logger.warning(message)
+    console.print(f"  ⚠️  {message}")
+    return True
 
 
 def _git(root: Path, *args: str) -> None:
@@ -139,6 +161,8 @@ def render(
         if changed
         else f"[bold green]✅ {ws.name} already up to date[/bold green]"
     )
+    if not _report_size(ws, plan["AGENTS.md"] or ""):
+        raise typer.Exit(1)
 
 
 @workspace_app.command("check")
@@ -152,16 +176,17 @@ def check(
     try:
         root = path.resolve()
         ws = load_workspace(root / YAML_NAME)
-        drift = diff_plan(
-            root, plan_render(ws, root, resolve_fragments_dir(fragments_dir))
-        )
+        plan = plan_render(ws, root, resolve_fragments_dir(fragments_dir))
+        drift = diff_plan(root, plan)
     except WorkspaceError as e:
         raise _fail(e) from e
     for d in drift:
         logger.warning(f"Drift: {d.path} ({d.kind})")
         console.print(f"  ⚠️  {d.path}: {d.kind}")
     logger.info(f"SUMMARY workspace={ws.name} action=check drift={len(drift)}")
+    size_ok = _report_size(ws, plan["AGENTS.md"] or "")
     if drift:
         console.print("[yellow]Run 'dev-standards workspace render' to fix.[/yellow]")
+    if drift or not size_ok:
         raise typer.Exit(1)
     console.print(f"[bold green]✅ {ws.name}: yaml valid, no drift[/bold green]")

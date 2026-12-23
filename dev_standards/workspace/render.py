@@ -15,6 +15,10 @@ Ownership per file:
   marker regions   AGENTS.md (only <!-- BEGIN/END GENERATED: name --> regions)
   ensure-lines     .gitignore (missing required lines appended, nothing removed)
   create-if-absent .session/specs/adr/index.md, .session/archive/.gitkeep
+
+With ``standards.layout: bootstrap`` AGENTS.md is the compact bootstrap file, the
+detailed standards are fully generated in docs/standards/, and docs/STATUS.md is
+created if absent. A plan value of None means the file must not exist.
 """
 
 import json
@@ -23,7 +27,15 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from .fragments import compose_standards, read_fragment, workspace_rules
+from dev_standards.standards.models import StandardsError
+from dev_standards.standards.render import GENERATED_MARK, render_bootstrap
+
+from .fragments import (
+    compose_standards,
+    graph_access,
+    read_fragment,
+    workspace_rules,
+)
 from .models import Workspace, WorkspaceError
 from .registry import lookup_purpose
 
@@ -34,6 +46,11 @@ NOTES_STUB = (
     "## Notes\n\n(hand-written; preserved on re-render)\n\n"
     "### Next Steps\n\n### Technical Debt\n\n### Review Log\n"
 )
+BOOTSTRAP_NOTES_STUB = (
+    "## Notes\n\n(hand-written; preserved on re-render. Keep it short: Next Steps and "
+    "Technical Debt live in docs/STATUS.md, the Review Log in .session/archive/.)\n"
+)
+STATUS_STUB = "# Status\n\n## Next Steps\n\n## Technical Debt\n"
 GITIGNORE_LINES = [".env", ".claude/settings.local.json"]
 
 
@@ -42,7 +59,7 @@ class Drift:
     """One file whose on-disk content differs from what a render would produce."""
 
     path: str
-    kind: str  # "missing" | "modified"
+    kind: str  # "missing" | "modified" | "stale" (should be removed)
 
 
 # --- AGENTS.md marker regions ------------------------------------------------
@@ -94,14 +111,30 @@ def _insert_region(text: str, block: str) -> str:
     return text.rstrip("\n") + "\n\n" + block + "\n"
 
 
-def merge_regions(existing: str | None, regions: dict[str, str]) -> str:
+def _drop_region(text: str, name: str) -> str:
+    """Remove region ``name`` and the blank lines after it, if present."""
+    span = _find_region(text, name)
+    if span is None:
+        return text
+    return text[: span[0]] + text[span[1] :].lstrip("\n")
+
+
+def merge_regions(
+    existing: str | None,
+    regions: dict[str, str | None],
+    stub: str = NOTES_STUB,
+) -> str:
     """Replace each region's contents in ``existing``; hand-written text is untouched.
 
-    A missing file starts from a bare Notes stub, so the same code path creates and
-    updates. A region absent from an existing file is inserted before Notes.
+    A missing file starts from the bare Notes ``stub``, so the same code path creates
+    and updates. A region absent from an existing file is inserted before Notes, and a
+    region whose body is None is removed.
     """
-    text = existing if existing is not None else NOTES_STUB
+    text = existing if existing is not None else stub
     for name, body in regions.items():
+        if body is None:
+            text = _drop_region(text, name)
+            continue
         block = region_block(name, body)
         span = _find_region(text, name)
         if span is None:
@@ -248,24 +281,64 @@ def _read_existing(path: Path) -> str | None:
         return None
 
 
-def plan_render(ws: Workspace, root: Path, fragments_dir: Path) -> dict[str, str]:
-    """Return ``{relative path: desired content}`` for every rendered file."""
+def _bootstrap_parts(ws: Workspace, fragments_dir: Path) -> tuple[str, dict[str, str]]:
+    """Bootstrap body and detailed files, from ``standards/`` beside ``claude/``."""
+    try:
+        return render_bootstrap(
+            Path(fragments_dir).parent / "standards",
+            scope="workspace",
+            base=ws.standards.base,
+            modules=ws.standards.modules,
+            graph_access=graph_access(ws),
+        )
+    except StandardsError as e:
+        raise WorkspaceError(str(e)) from e
+
+
+def _stale_standards(root: Path, wanted: dict[str, str]) -> dict[str, None]:
+    """Generated files in docs/standards/ that this workspace no longer selects."""
+    stale: dict[str, None] = {}
+    for path in sorted((root / "docs" / "standards").glob("*.md")):
+        rel = path.relative_to(root).as_posix()
+        if rel not in wanted and path.read_text().startswith(GENERATED_MARK):
+            stale[rel] = None
+    return stale
+
+
+def plan_render(
+    ws: Workspace, root: Path, fragments_dir: Path
+) -> dict[str, str | None]:
+    """Return ``{relative path: desired content}``; None means "must not exist"."""
     root = Path(root).resolve()
-    agents_regions = {
+    bootstrap = ws.standards.layout == "bootstrap"
+    details: dict[str, str] = {}
+    standards: str
+    rules: str | None
+    if bootstrap:
+        standards, details = _bootstrap_parts(ws, fragments_dir)
+        rules = None  # the workspace rules are part of the bootstrap body
+    else:
+        standards = compose_standards(
+            fragments_dir, ws.standards.modules, ws.standards.base
+        )
+        rules = workspace_rules(fragments_dir, ws)
+    agents_regions: dict[str, str | None] = {
         "header": f"# Workspace: {ws.name}\n\n{ws.description}".rstrip()
         + "\n\n<!-- Rendered by `dev-standards workspace render` from workspace.yaml. "
         "Edit outside GENERATED regions only. -->",
-        "standards": compose_standards(
-            fragments_dir, ws.standards.modules, ws.standards.base
-        ),
-        "workspace-rules": workspace_rules(fragments_dir, ws),
+        "standards": standards,
+        "workspace-rules": rules,
         "repo-map": repo_map(ws),
     }
     local_path = root / ".claude" / "settings.local.json"
     settings_path = root / ".claude" / "settings.json"
-    plan = {
+    plan: dict[str, str | None] = {
         "CLAUDE.md": "@AGENTS.md\n",
-        "AGENTS.md": merge_regions(_read_existing(root / "AGENTS.md"), agents_regions),
+        "AGENTS.md": merge_regions(
+            _read_existing(root / "AGENTS.md"),
+            agents_regions,
+            BOOTSTRAP_NOTES_STUB if bootstrap else NOTES_STUB,
+        ),
         ".mcp.json": render_mcp_json(ws, root),
         ".claude/settings.json": render_settings_json(
             ws, _read_existing(settings_path), settings_path
@@ -277,6 +350,10 @@ def plan_render(ws: Workspace, root: Path, fragments_dir: Path) -> dict[str, str
         ".gitignore": render_gitignore(_read_existing(root / ".gitignore")),
     }
     plan.update(session_scaffold(root, fragments_dir))
+    plan.update(details)
+    plan.update(_stale_standards(root, details))
+    if bootstrap and not (root / "docs/STATUS.md").exists():
+        plan["docs/STATUS.md"] = STATUS_STUB
     return plan
 
 
@@ -304,25 +381,33 @@ def session_scaffold(root: Path, fragments_dir: Path) -> dict[str, str]:
     return plan
 
 
-def diff_plan(root: Path, plan: dict[str, str]) -> list[Drift]:
+def diff_plan(root: Path, plan: dict[str, str | None]) -> list[Drift]:
     """Compare a plan with the folder on disk; empty list means no drift."""
     drift = []
     for rel, desired in plan.items():
         current = _read_existing(Path(root) / rel)
-        if current is None:
+        if desired is None:
+            if current is not None:
+                drift.append(Drift(rel, "stale"))
+        elif current is None:
             drift.append(Drift(rel, "missing"))
         elif current != desired:
             drift.append(Drift(rel, "modified"))
     return drift
 
 
-def apply_plan(root: Path, plan: dict[str, str]) -> list[str]:
-    """Write every file whose content differs; return the relative paths changed."""
+def apply_plan(root: Path, plan: dict[str, str | None]) -> list[str]:
+    """Write files whose content differs, remove stale ones; return changed paths."""
     changed = []
     for rel, desired in plan.items():
         path = Path(root) / rel
         if _read_existing(path) == desired:
             logger.debug(f"Unchanged: {rel}")
+            continue
+        if desired is None:
+            path.unlink()
+            changed.append(rel)
+            logger.debug(f"Removed: {rel}")
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(desired)

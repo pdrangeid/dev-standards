@@ -4,6 +4,7 @@ import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Literal
 
 import yaml
 from pydantic import (
@@ -165,6 +166,9 @@ class Standards(BaseModel):
     # Which base: `python` (claude/base.md) or e.g. `ops` (claude/base-ops.md).
     base: str = DEFAULT_BASE
     modules: list[str] = Field(default_factory=list)  # base + workspace are implicit
+    # `full` inlines every rule in AGENTS.md (from claude/). `bootstrap` renders a
+    # compact AGENTS.md plus on-demand files in docs/standards/ (from standards/).
+    layout: Literal["full", "bootstrap"] = "full"
 
     @field_validator("base")
     @classmethod
