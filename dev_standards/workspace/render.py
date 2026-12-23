@@ -1,34 +1,43 @@
-"""Render a workspace: compute desired file contents, then apply or diff them.
+"""Compile a workspace: compute desired file contents, then apply or diff them.
 
-``plan_render`` is pure with respect to the workspace folder except that it reads the
-current files whose hand-written or unrelated content must survive a render. Both
-``render`` and ``check`` are built on the same plan, so a render followed by a check
-can never disagree.
+``plan_render`` never writes; it reads the current files whose hand-written or
+unrelated content must survive. ``generate`` and ``generate --check`` are built on the
+same plan, so a generate followed by a check can never disagree.
 
-Ownership per file:
-  fully generated  CLAUDE.md, .mcp.json, .env.example,
+Ownership of the shared files (agent files are described in ``dev_standards.adapters``):
+  fully generated  .mcp.json, .env.example, .dev-standards-manifest.json,
                    .session/_template.md, .session/specs/adr/_template.md
-  merge-rendered   .claude/settings.json (enableAllProjectMcpServers + this
-                   workspace's MCP write-tool deny entries; other keys and deny
-                   entries survive), .claude/settings.local.json (only
-                   permissions.additionalDirectories)
   marker regions   AGENTS.md (only <!-- BEGIN/END GENERATED: name --> regions)
   ensure-lines     .gitignore (missing required lines appended, nothing removed)
   create-if-absent .session/specs/adr/index.md, .session/archive/.gitkeep
 
 With ``standards.layout: bootstrap`` AGENTS.md is the compact bootstrap file, the
 detailed standards are fully generated in docs/standards/, and docs/STATUS.md is
-created if absent. A plan value of None means the file must not exist.
+created if absent. A plan value of None means the file must not exist; see
+``adapters.models`` for the other non-text values.
+
+An agent that is turned off has its files released: deleted, or stripped of our keys
+where the user's own content shares the file.
 """
 
-import json
 import logging
+import os
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from dev_standards.adapters import ADAPTERS
+from dev_standards.adapters.base import AdapterError, dump_json
+from dev_standards.adapters.models import Desired, Link, Remainder, Script
+from dev_standards.bases import base_filename
 from dev_standards.standards.models import StandardsError
-from dev_standards.standards.render import GENERATED_MARK, render_bootstrap
+from dev_standards.standards.render import (
+    GENERATED_MARK,
+    TEMPLATE_NAME,
+    render_bootstrap,
+    select_standards,
+)
 
 from .fragments import (
     compose_standards,
@@ -36,6 +45,7 @@ from .fragments import (
     read_fragment,
     workspace_rules,
 )
+from .manifest import MANIFEST_NAME, Manifest, changed_sources, digest, load_manifest
 from .models import Workspace, WorkspaceError
 from .registry import lookup_purpose
 
@@ -51,7 +61,9 @@ BOOTSTRAP_NOTES_STUB = (
     "Technical Debt live in docs/STATUS.md, the Review Log in .session/archive/.)\n"
 )
 STATUS_STUB = "# Status\n\n## Next Steps\n\n## Technical Debt\n"
-GITIGNORE_LINES = [".env", ".claude/settings.local.json"]
+GITIGNORE_LINES = [".env"]  # plus each enabled adapter's own lines
+YAML_SOURCE = "workspace.yaml"
+REGISTRY_SOURCE = "repo registry"
 
 
 @dataclass(frozen=True)
@@ -60,6 +72,7 @@ class Drift:
 
     path: str
     kind: str  # "missing" | "modified" | "stale" (should be removed)
+    cause: str = ""  # which canonical source explains it
 
 
 # --- AGENTS.md marker regions ------------------------------------------------
@@ -168,85 +181,6 @@ def repo_map(ws: Workspace) -> str:
     return "\n".join(rows)
 
 
-def _json(obj) -> str:
-    return json.dumps(obj, indent=2) + "\n"
-
-
-def render_mcp_json(ws: Workspace, root: Path) -> str:
-    """``.mcp.json`` — no secrets; credentials come from the env file at launch."""
-    servers = {}
-    for server in ws.mcp.servers:
-        env: dict[str, str] = {}
-        if (profile := server.profile) and ws.graph is not None:
-            env[profile.database_var] = ws.graph.database
-            if ws.graph.read_only:
-                env[profile.read_only_var] = "true"
-            env.update(profile.static_env)
-        else:
-            logger.debug(
-                f"No profile for {server.package}; rendering only its explicit env"
-            )
-        env.update(server.env)
-
-        env_file = Path(server.env_file)
-        if not env_file.is_absolute():
-            env_file = root / env_file
-        entry = {
-            "command": "uvx",
-            "args": ["--env-file", str(env_file), f"{server.package}@{server.version}"],
-        }
-        if env:
-            entry["env"] = env
-        servers[server.name] = entry
-    return _json({"mcpServers": servers})
-
-
-def _load_json_object(existing: str | None, path: Path) -> dict:
-    """Parse an existing JSON settings file; refuse to guess at a broken one."""
-    if existing is None:
-        return {}
-    try:
-        data = json.loads(existing)
-    except json.JSONDecodeError as e:
-        raise WorkspaceError(f"{path} is not valid JSON ({e}); fix it by hand") from e
-    if not isinstance(data, dict):
-        raise WorkspaceError(f"{path} must contain a JSON object")
-    return data
-
-
-def render_settings_json(ws: Workspace, existing: str | None, path: Path) -> str:
-    """``.claude/settings.json`` — deny each write tool unless writes are allowed.
-
-    Owns ``enableAllProjectMcpServers`` and this workspace's write-tool deny entries;
-    other keys and hand-added deny rules survive a render.
-    """
-    ours = [
-        f"mcp__{s.name}__{tool}"
-        for s in ws.mcp.servers
-        if (tool := s.effective_write_tool)
-    ]
-    data = _load_json_object(existing, path)
-    data["enableAllProjectMcpServers"] = True
-    permissions = data.get("permissions")
-    if not isinstance(permissions, dict):
-        permissions = {}
-    kept = [e for e in permissions.get("deny", []) if e not in ours]
-    permissions["deny"] = kept + ([] if ws.allow_writes else ours)
-    data["permissions"] = permissions
-    return _json(data)
-
-
-def render_settings_local(ws: Workspace, existing: str | None, path: Path) -> str:
-    """Merge ``permissions.additionalDirectories`` into the existing local settings."""
-    data = _load_json_object(existing, path)
-    permissions = data.get("permissions")
-    if not isinstance(permissions, dict):
-        permissions = {}
-    permissions["additionalDirectories"] = [str(ws.repo_path(r)) for r in ws.repos]
-    data["permissions"] = permissions
-    return _json(data)
-
-
 def render_env_example(ws: Workspace) -> str:
     """``.env.example`` — the variable names each configured server needs, no values."""
     names: list[str] = []
@@ -258,11 +192,11 @@ def render_env_example(ws: Workspace) -> str:
     return "".join(f"{n}=\n" for n in names)
 
 
-def render_gitignore(existing: str | None) -> str:
+def render_gitignore(existing: str | None, extra: Sequence[str] = ()) -> str:
     """Append any required ignore lines that are missing; never remove anything."""
     text = existing or ""
     present = {line.strip() for line in text.splitlines()}
-    missing = [line for line in GITIGNORE_LINES if line not in present]
+    missing = [line for line in [*GITIGNORE_LINES, *extra] if line not in present]
     if not missing:
         return text
     if text and not text.endswith("\n"):
@@ -281,136 +215,328 @@ def _read_existing(path: Path) -> str | None:
         return None
 
 
-def _bootstrap_parts(ws: Workspace, fragments_dir: Path) -> tuple[str, dict[str, str]]:
-    """Bootstrap body and detailed files, from ``standards/`` beside ``claude/``."""
+@dataclass
+class _Parts:
+    """The standards text of a workspace, with the source files behind it."""
+
+    standards: str
+    rules: str | None  # None when the rules are part of the bootstrap body
+    details: dict[str, str]
+    agents_md_sources: dict[str, Path]  # label -> file
+    detail_sources: dict[str, tuple[str, Path]]  # output path -> (label, file)
+
+
+def _bootstrap_parts(
+    ws: Workspace, fragments_dir: Path, agents: Sequence[str]
+) -> _Parts:
+    """Compact body and detailed files, from ``standards/`` beside ``claude/``."""
+    root = Path(fragments_dir).parent / "standards"
     try:
-        return render_bootstrap(
-            Path(fragments_dir).parent / "standards",
+        chosen = select_standards(
+            root,
             scope="workspace",
             base=ws.standards.base,
             modules=ws.standards.modules,
-            graph_access=graph_access(ws),
+            agents=agents,
         )
+        body, details = render_bootstrap(root, chosen, graph_access=graph_access(ws))
     except StandardsError as e:
         raise WorkspaceError(str(e)) from e
+    label = {s.path: f"standards/{s.path.relative_to(root).as_posix()}" for s in chosen}
+    template = root / "templates" / TEMPLATE_NAME
+    # Every chosen standard feeds AGENTS.md: inline, or as a row of the pointer table.
+    sources = {f"standards/templates/{TEMPLATE_NAME}": template}
+    sources.update({label[s.path]: s.path for s in chosen})
+    return _Parts(
+        standards=body,
+        rules=None,
+        details=details,
+        agents_md_sources=sources,
+        detail_sources={
+            s.output_path: (label[s.path], s.path)
+            for s in chosen
+            if s.output_path in details
+        },
+    )
 
 
-def _stale_standards(root: Path, wanted: dict[str, str]) -> dict[str, None]:
+def _full_parts(ws: Workspace, fragments_dir: Path) -> _Parts:
+    """Every rule inline, from the ``claude/`` fragments."""
+    names = [base_filename(ws.standards.base)]
+    names += [f"modules/{m}.md" for m in [*ws.standards.modules, "workspace"]]
+    return _Parts(
+        standards=compose_standards(
+            fragments_dir, ws.standards.modules, ws.standards.base
+        ),
+        rules=workspace_rules(fragments_dir, ws),
+        details={},
+        agents_md_sources={f"claude/{n}": Path(fragments_dir) / n for n in names},
+        detail_sources={},
+    )
+
+
+def _stale_standards(
+    root: Path, wanted: dict[str, str], skip: Sequence[str]
+) -> dict[str, Desired]:
     """Generated files in docs/standards/ that this workspace no longer selects."""
-    stale: dict[str, None] = {}
+    stale: dict[str, Desired] = {}
     for path in sorted((root / "docs" / "standards").glob("*.md")):
         rel = path.relative_to(root).as_posix()
-        if rel not in wanted and path.read_text().startswith(GENERATED_MARK):
+        if rel in wanted or path.stem in skip:
+            continue
+        if path.read_text().startswith(GENERATED_MARK):
             stale[rel] = None
     return stale
 
 
+def _owner(rel: str) -> str | None:
+    """The agent whose adapter may write ``rel``, if any."""
+    return next((name for name, a in ADAPTERS.items() if a.owns(rel)), None)
+
+
+def _released(
+    ws: Workspace, root: Path, old: Manifest, plan: dict[str, Desired], kept: set[str]
+) -> dict[str, Desired]:
+    """Agent files from the last generate that this workspace no longer produces."""
+    released: dict[str, Desired] = {}
+    for rel in old.files:
+        owner = _owner(rel)
+        if rel in plan or owner is None or owner in kept:
+            continue
+        current = _read_existing(root / rel)
+        if current is None:
+            if (root / rel).is_symlink():  # dangling
+                released[rel] = None
+            continue
+        rest = ADAPTERS[owner].release(rel, current, ws)
+        if rest is None:
+            released[rel] = None
+        elif rest != current:
+            released[rel] = Remainder(rest)
+        else:
+            logger.debug(f"{rel} holds only hand-written content; no longer managed")
+    return released
+
+
+def _agent_files(
+    ws: Workspace, root: Path, agents: Sequence[str]
+) -> dict[str, Desired]:
+    plan: dict[str, Desired] = {}
+    for name in agents:
+        plan.update(ADAPTERS[name].render(ws, root))
+    return plan
+
+
+def _build_manifest(
+    ws: Workspace,
+    root: Path,
+    fragments_dir: Path,
+    parts: _Parts,
+    managed: Sequence[str],
+) -> Manifest:
+    """Record which canonical sources each managed file is generated from."""
+    files: dict[str, list[str]] = {}
+    paths = dict(parts.agents_md_sources)
+    paths.update(dict(parts.detail_sources.values()))
+    sources: dict[str, str] = {}
+    yaml_text = _read_existing(root / YAML_SOURCE)
+    # The yaml may not be in place yet (tests, a dry run); hash the parsed model then.
+    sources[YAML_SOURCE] = digest(yaml_text or ws.model_dump_json())
+    if ws.registry_dir:
+        purposes = [lookup_purpose(r.name, ws.registry_dir) or "" for r in ws.repos]
+        sources[REGISTRY_SOURCE] = digest("\n".join(purposes))
+    for rel in managed:
+        if rel == "AGENTS.md":
+            files[rel] = [YAML_SOURCE, *parts.agents_md_sources]
+            if ws.registry_dir:
+                files[rel].append(REGISTRY_SOURCE)
+        elif rel in parts.detail_sources:
+            files[rel] = [parts.detail_sources[rel][0]]
+        elif rel in SESSION_TEMPLATES:
+            label = f"claude/{SESSION_TEMPLATES[rel]}"
+            paths[label] = Path(fragments_dir) / SESSION_TEMPLATES[rel]
+            files[rel] = [label]
+        else:
+            files[rel] = [YAML_SOURCE]
+    sources.update({label: digest(path.read_text()) for label, path in paths.items()})
+    return Manifest(sources=sources, files=files)
+
+
 def plan_render(
-    ws: Workspace, root: Path, fragments_dir: Path
-) -> dict[str, str | None]:
-    """Return ``{relative path: desired content}``; None means "must not exist"."""
+    ws: Workspace,
+    root: Path,
+    fragments_dir: Path,
+    agents: Sequence[str] | None = None,
+) -> dict[str, Desired]:
+    """Return ``{relative path: desired state}``; None means "must not exist".
+
+    ``agents`` replaces ``agents.enabled`` for this plan only. The files of an agent
+    that the yaml enables but the override leaves out are then not part of the plan.
+    """
     root = Path(root).resolve()
+    selected = list(agents if agents is not None else ws.agents.enabled)
+    kept = set(ws.agents.enabled) - set(selected)
+    old = load_manifest(root) or Manifest()
     bootstrap = ws.standards.layout == "bootstrap"
-    details: dict[str, str] = {}
-    standards: str
-    rules: str | None
-    if bootstrap:
-        standards, details = _bootstrap_parts(ws, fragments_dir)
-        rules = None  # the workspace rules are part of the bootstrap body
-    else:
-        standards = compose_standards(
-            fragments_dir, ws.standards.modules, ws.standards.base
-        )
-        rules = workspace_rules(fragments_dir, ws)
+    parts = (
+        _bootstrap_parts(ws, fragments_dir, selected)
+        if bootstrap
+        else _full_parts(ws, fragments_dir)
+    )
     agents_regions: dict[str, str | None] = {
         "header": f"# Workspace: {ws.name}\n\n{ws.description}".rstrip()
         + "\n\n<!-- Rendered by `dev-standards workspace render` from workspace.yaml. "
         "Edit outside GENERATED regions only. -->",
-        "standards": standards,
-        "workspace-rules": rules,
+        "standards": parts.standards,
+        "workspace-rules": parts.rules,
         "repo-map": repo_map(ws),
     }
-    local_path = root / ".claude" / "settings.local.json"
-    settings_path = root / ".claude" / "settings.json"
-    plan: dict[str, str | None] = {
-        "CLAUDE.md": "@AGENTS.md\n",
+    plan: dict[str, Desired] = {
         "AGENTS.md": merge_regions(
             _read_existing(root / "AGENTS.md"),
             agents_regions,
             BOOTSTRAP_NOTES_STUB if bootstrap else NOTES_STUB,
         ),
-        ".mcp.json": render_mcp_json(ws, root),
-        ".claude/settings.json": render_settings_json(
-            ws, _read_existing(settings_path), settings_path
-        ),
-        ".claude/settings.local.json": render_settings_local(
-            ws, _read_existing(local_path), local_path
-        ),
+        ".mcp.json": dump_json({"mcpServers": ws.mcp_servers(root)}),
         ".env.example": render_env_example(ws),
-        ".gitignore": render_gitignore(_read_existing(root / ".gitignore")),
     }
-    plan.update(session_scaffold(root, fragments_dir))
-    plan.update(details)
-    plan.update(_stale_standards(root, details))
+    for rel, name in SESSION_TEMPLATES.items():
+        plan[rel] = read_fragment(fragments_dir, name)
+    plan.update(parts.details)
+    try:
+        plan.update(_agent_files(ws, root, selected))
+        released = _released(ws, root, old, plan, kept)
+    except AdapterError as e:
+        raise WorkspaceError(str(e)) from e
+    manifest = _build_manifest(ws, root, fragments_dir, parts, list(plan))
+    for rel, sources in old.files.items():
+        if _owner(rel) in kept and rel not in manifest.files:
+            manifest.files[rel] = sources
+            for label in sources:
+                if label in old.sources:
+                    manifest.sources.setdefault(label, old.sources[label])
+
+    # Below: files that are not managed, so they are never reported stale.
+    plan.update(released)
+    plan.update(_stale_standards(root, parts.details, sorted(kept)))
+    ignore = [line for name in selected for line in ADAPTERS[name].gitignore(ws)]
+    plan[".gitignore"] = render_gitignore(_read_existing(root / ".gitignore"), ignore)
+    plan.update(_create_only(root, fragments_dir))
     if bootstrap and not (root / "docs/STATUS.md").exists():
         plan["docs/STATUS.md"] = STATUS_STUB
+    plan[MANIFEST_NAME] = manifest.dump()
     return plan
 
 
-def session_scaffold(root: Path, fragments_dir: Path) -> dict[str, str]:
-    """``.session/`` templates (owned) plus the ADR index and archive (only if absent).
+# Templates owned by dev-standards. Mirrors what ``refresh-dev-standards.sh`` does for
+# single repos; session files themselves are never part of the plan.
+SESSION_TEMPLATES = {
+    ".session/_template.md": "session-template.md",
+    ".session/specs/adr/_template.md": "adr-template.md",
+}
 
-    Mirrors what ``refresh-dev-standards.sh`` does for single repos. Session files
-    themselves are never part of the plan.
-    """
-    plan = {
-        ".session/_template.md": read_fragment(fragments_dir, "session-template.md"),
-        ".session/specs/adr/_template.md": read_fragment(
-            fragments_dir, "adr-template.md"
-        ),
-    }
-    create_only = {
+
+def _create_only(root: Path, fragments_dir: Path) -> dict[str, str]:
+    """The ADR index and archive folder, only when they are absent."""
+    wanted = {
         ".session/specs/adr/index.md": read_fragment(
             fragments_dir, "adr-index-template.md"
         ),
         ".session/archive/.gitkeep": "",
     }
-    for rel, content in create_only.items():
-        if not (root / rel).exists():
-            plan[rel] = content
-    return plan
+    return {rel: text for rel, text in wanted.items() if not (root / rel).exists()}
 
 
-def diff_plan(root: Path, plan: dict[str, str | None]) -> list[Drift]:
-    """Compare a plan with the folder on disk; empty list means no drift."""
+def _matches(path: Path, desired: Desired) -> bool:
+    """True if the file on disk is already in the desired state."""
+    if desired is None:
+        return not (path.exists() or path.is_symlink())
+    if isinstance(desired, Link):
+        return path.is_symlink() and os.readlink(path) == desired.target
+    if isinstance(desired, Script) and not os.access(path, os.X_OK):
+        return False
+    return _read_existing(path) == desired
+
+
+def diff_plan(root: Path, plan: dict[str, Desired]) -> list[Drift]:
+    """Compare a plan with the folder on disk; empty list means no drift.
+
+    The manifest only records the last generate, so it is not itself drift.
+    """
+    root = Path(root)
+    old = load_manifest(root)
+    recorded = plan.get(MANIFEST_NAME)
+    new = (
+        Manifest.model_validate_json(recorded)
+        if isinstance(recorded, str)
+        else Manifest()
+    )
     drift = []
     for rel, desired in plan.items():
-        current = _read_existing(Path(root) / rel)
-        if desired is None:
-            if current is not None:
-                drift.append(Drift(rel, "stale"))
-        elif current is None:
-            drift.append(Drift(rel, "missing"))
-        elif current != desired:
-            drift.append(Drift(rel, "modified"))
+        path = root / rel
+        if rel == MANIFEST_NAME or _matches(path, desired):
+            continue
+        if desired is None or isinstance(desired, Remainder):
+            kind = "stale"
+        elif not (path.exists() or path.is_symlink()):
+            kind = "missing"
+        else:
+            kind = "modified"
+        drift.append(Drift(rel, kind, _cause(rel, kind, old, new)))
     return drift
 
 
-def apply_plan(root: Path, plan: dict[str, str | None]) -> list[str]:
-    """Write files whose content differs, remove stale ones; return changed paths."""
+def _cause(rel: str, kind: str, old: Manifest | None, new: Manifest) -> str:
+    """Name the canonical source behind one difference."""
+    if kind == "stale":
+        owner = _owner(rel)
+        what = f"{owner} files" if owner else "standards"
+        return f"{YAML_SOURCE} no longer selects these {what}"
+    origin = ", ".join(new.files.get(rel, [YAML_SOURCE]))
+    if old is None:
+        return f"no manifest yet; generated from {origin}"
+    if kind == "missing" and rel in old.files:
+        return f"deleted since the last generate; generated from {origin}"
+    changed = changed_sources(rel, old, new)
+    if changed:
+        return f"changed since the last generate: {', '.join(changed)}"
+    if kind == "missing":
+        return f"generated from {origin}"
+    return (
+        "sources unchanged, so the file was edited by hand or dev-standards itself "
+        f"was updated; generated from {origin}"
+    )
+
+
+def apply_plan(root: Path, plan: dict[str, Desired]) -> list[str]:
+    """Write files that differ, remove stale ones; return the changed paths."""
     changed = []
     for rel, desired in plan.items():
         path = Path(root) / rel
-        if _read_existing(path) == desired:
+        if _matches(path, desired):
             logger.debug(f"Unchanged: {rel}")
             continue
+        changed.append(rel)
+        # Replace a symlink rather than write through it into another file.
+        if desired is None or isinstance(desired, Link) or path.is_symlink():
+            path.unlink(missing_ok=True)
         if desired is None:
-            path.unlink()
-            changed.append(rel)
+            _prune_empty(path.parent, Path(root))
             logger.debug(f"Removed: {rel}")
             continue
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(desired)
-        changed.append(rel)
+        if isinstance(desired, Link):
+            path.symlink_to(desired.target)
+        else:
+            path.write_text(desired)
+        if isinstance(desired, Script):
+            path.chmod(0o755)
         logger.debug(f"Wrote: {rel}")
     return changed
+
+
+def _prune_empty(folder: Path, root: Path) -> None:
+    """Remove folders a deletion left empty, up to but not including ``root``."""
+    while folder != root and folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+        folder = folder.parent

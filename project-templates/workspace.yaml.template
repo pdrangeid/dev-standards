@@ -1,7 +1,7 @@
-# workspace.yaml — single source of truth for a multi-repo Claude Code workspace.
+# workspace.yaml — single source of truth for a multi-repo agent workspace.
 # Create:    dev-standards workspace new <path> --from workspace.yaml
-# Re-render: dev-standards workspace render <path>   (after editing this file)
-# Check:     dev-standards workspace check <path>
+# Generate:  dev-standards generate <path>   (after editing this file)
+# Check:     dev-standards generate <path> --check
 #
 # This example is the lifeos-logwatch-hostops-refactor workspace.
 name: lifeos-logwatch-hostops-refactor
@@ -10,7 +10,7 @@ description: Align lifeos-logwatch with lifeos-hostops; fix cranston-llm telemet
 # Absolute, no '~' — the loader rejects both relative paths and unexpanded '~'
 # (see Workspace._require_absolute) so this file means the same thing regardless
 # of which user or shell renders it. Replace with the absolute path under which
-# every repo listed below lives on the machine you run `workspace render` on.
+# every repo listed below lives on the machine you run `generate` on.
 repos_root: /home/YOUR_USERNAME/develop
 
 # Optional: directory holding <repo_with_underscores>_registry.yaml files (or an
@@ -56,3 +56,19 @@ standards:
 # standards:
 #   base: ops
 #   modules: [infra-ops]
+
+# Optional. Which agents get their files generated; default is [claude].
+# agents:
+#   enabled: [claude, agy, copilot]
+#   agy:
+#     mcp_write_policy: ask             # ask | deny (needs .agents/agy/launch.sh)
+#   copilot:
+#     emit_code_workspace: true         # <name>.code-workspace with the sibling repos
+#     emit_vscode_mcp_shim: false       # .vscode/mcp.json for older VS Code
+#     emit_instructions_pointer: false  # .github/copilot-instructions.md
+
+# Optional. What this workspace needs; generate reports an enabled agent that falls short.
+# Names: instruction_files, skills, lifecycle_hooks, mcp, permission_enforcement,
+# session_protocol.
+# capabilities:
+#   mcp: {required: true}

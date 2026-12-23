@@ -5,10 +5,10 @@
 ```sh
 # Preferred
 uv venv && uv pip install -e .[dev]
-uv run dev-standards workspace check ~/workspaces/my-effort --debug
+uv run dev-standards generate ~/workspaces/my-effort --check --debug
 
 # Fallback (traditional venv activated)
-dev-standards workspace check ~/workspaces/my-effort --debug
+dev-standards generate ~/workspaces/my-effort --check --debug
 ```
 
 ## Commands
@@ -17,8 +17,9 @@ dev-standards workspace check ~/workspaces/my-effort --debug
 |:---|:---|:---|
 | `dev-standards project new <name>` | `--base python\|ops` and `--purpose` (required); exactly one of `--workspace PATH` / `--new-workspace PATH`; `--modules`, `--graph-from`, `--env-from`, `--repos-root`, `--session-topic`, `--package`, `--owner`, `--hub`, `--public`, `--no-github`, `--generate-registry`, `--fragments-dir`, `--dry-run`, `--yes`, `--debug` | Create the GitHub repo, scaffold, register, add to a workspace, draft the first session file. Each step skips when already done; asks before outward changes unless `--yes` |
 | `dev-standards workspace new <path>` | `--from workspace.yaml` (required), `--no-commit`, `--fragments-dir`, `--debug` | Validate the yaml, create the folder, `git init` on `main`, render, copy `.session/_template.md`, make the first commit, check out `develop` |
-| `dev-standards workspace render [<path>]` | `--fragments-dir`, `--debug` | Re-render generated files after editing `workspace.yaml`; hand-written `AGENTS.md` sections and unrelated `settings.local.json` keys are preserved |
-| `dev-standards workspace check [<path>]` | `--fragments-dir`, `--debug` | Validate the yaml and report drift between it and the rendered files; exits 1 on drift, or when a bootstrap-layout `AGENTS.md` is 24,000 bytes or more |
+| `dev-standards generate [<path>]` | `--agents claude,agy,copilot`, `--check`, `--fragments-dir`, `--debug` | Compile `workspace.yaml` into `AGENTS.md`, `.mcp.json` and the enabled agents' files. `--check` writes nothing, names the source of each difference, and exits 1 on drift. Both fail on a non-portable `.mcp.json` or an oversized `AGENTS.md` |
+| `dev-standards workspace render [<path>]` | `--fragments-dir`, `--debug` | Same as `generate`. Re-render generated files after editing `workspace.yaml`; hand-written `AGENTS.md` sections and unrelated `settings.local.json` keys are preserved |
+| `dev-standards workspace check [<path>]` | `--fragments-dir`, `--debug` | Same as `generate --check`. Validate the yaml and report drift between it and the rendered files; exits 1 on drift, or when a bootstrap-layout `AGENTS.md` is 24,000 bytes or more |
 | `dev-standards standards lint` | `--standards-dir`, `--debug` | Validate `standards/`: frontmatter schema, no agent names in canonical text, tier markers, coverage of every `claude/` section; exits 1 on problems |
 | `dev-standards standards size <AGENTS.md>...` | `--debug` | Byte budget: warn above 18,000, exit 1 at 24,000 or more |
 | `dev-standards standards lock` | `--standards-dir`, `--debug` | Record the `claude/` fragment hashes after porting a change to `standards/` |

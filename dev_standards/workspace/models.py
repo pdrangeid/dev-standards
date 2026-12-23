@@ -16,9 +16,12 @@ from pydantic import (
     model_validator,
 )
 
+from dev_standards.adapters.models import AgentName, CapabilityName
 from dev_standards.bases import BASE_NAME_RE, DEFAULT_BASE
 
 logger = logging.getLogger(__name__)
+
+DEFAULT_AGENTS: tuple[AgentName, ...] = ("claude",)
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
@@ -188,6 +191,52 @@ class Standards(BaseModel):
         return v
 
 
+class CopilotOptions(BaseModel):
+    """``agents.copilot``: which Copilot / VS Code files to emit."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    emit_code_workspace: bool = True  # <name>.code-workspace with the sibling repos
+    emit_vscode_mcp_shim: bool = False  # .vscode/mcp.json, for older VS Code
+    emit_instructions_pointer: bool = False  # .github/copilot-instructions.md
+
+
+class AgyOptions(BaseModel):
+    """``agents.agy``: Antigravity CLI options."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    # For the MCP write tool when graph.allow_writes is true; otherwise always denied.
+    mcp_write_policy: Literal["deny", "ask"] = "ask"
+
+
+class Agents(BaseModel):
+    """Which agent flavors get their files generated, and their options."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    enabled: list[AgentName] = Field(
+        default_factory=lambda: list(DEFAULT_AGENTS), min_length=1
+    )
+    copilot: CopilotOptions = Field(default_factory=CopilotOptions)
+    agy: AgyOptions = Field(default_factory=AgyOptions)
+
+    @field_validator("enabled")
+    @classmethod
+    def _unique(cls, v: list[AgentName]) -> list[AgentName]:
+        if len(set(v)) != len(v):
+            raise ValueError("agents.enabled lists an agent twice")
+        return v
+
+
+class Requirement(BaseModel):
+    """One entry of ``capabilities``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    required: bool = False
+
+
 class Workspace(BaseModel):
     """Validated ``workspace.yaml``."""
 
@@ -202,6 +251,9 @@ class Workspace(BaseModel):
     graph: Graph | None = None
     mcp: Mcp = Field(default_factory=Mcp)
     standards: Standards = Field(default_factory=Standards)
+    agents: Agents = Field(default_factory=Agents)
+    # What this workspace needs. What each runtime supports is in its adapter.
+    capabilities: dict[CapabilityName, Requirement] = Field(default_factory=dict)
 
     @field_validator("name")
     @classmethod
@@ -244,6 +296,44 @@ class Workspace(BaseModel):
     def allow_writes(self) -> bool:
         """True only when a graph is configured with ``allow_writes``."""
         return self.graph is not None and self.graph.allow_writes
+
+    def write_tools(self) -> list[tuple[str, str]]:
+        """``(server name, write tool)`` for each MCP server that has one."""
+        return [
+            (s.name, tool) for s in self.mcp.servers if (tool := s.effective_write_tool)
+        ]
+
+    def mcp_servers(self, root: Path) -> dict[str, dict]:
+        """The ``mcpServers`` entries of ``.mcp.json`` for a workspace at ``root``.
+
+        No secrets: credentials come from the env file when the server starts.
+        """
+        servers: dict[str, dict] = {}
+        for server in self.mcp.servers:
+            env: dict[str, str] = {}
+            if (profile := server.profile) and self.graph is not None:
+                env[profile.database_var] = self.graph.database
+                if self.graph.read_only:
+                    env[profile.read_only_var] = "true"
+                env.update(profile.static_env)
+            else:
+                logger.debug(
+                    f"No profile for {server.package}; rendering only its explicit env"
+                )
+            env.update(server.env)
+
+            env_file = Path(server.env_file)
+            if not env_file.is_absolute():
+                env_file = root / env_file
+            package = f"{server.package}@{server.version}"
+            entry: dict = {
+                "command": "uvx",
+                "args": ["--env-file", str(env_file), package],
+            }
+            if env:
+                entry["env"] = env
+            servers[server.name] = entry
+        return servers
 
     def repo_path(self, repo: Repo) -> Path:
         """Absolute path of ``repo`` under ``repos_root``."""

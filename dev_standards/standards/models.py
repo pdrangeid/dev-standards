@@ -1,5 +1,6 @@
 """Pydantic model for the YAML frontmatter of a canonical standard."""
 
+from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -127,10 +128,27 @@ class Standard:
         """Where an on-demand standard is rendered in a consumer."""
         return f"docs/standards/{self.path.name}"
 
-    def selected(self, scope: str, base: str, modules: list[str]) -> bool:
-        """True if a consumer with this scope, base and modules gets the standard."""
+    @property
+    def agent(self) -> str | None:
+        """The runtime an agent-specific standard is for (its file name), else None."""
+        if self.meta.classification is not Classification.agent_specific:
+            return None
+        return self.path.stem
+
+    def selected(
+        self,
+        scope: str,
+        base: str,
+        modules: list[str],
+        agents: Collection[str] | None = None,
+    ) -> bool:
+        """True if a consumer with this scope, base, modules and agents gets it.
+
+        ``agents`` of None means every runtime.
+        """
         return (
-            scope in self.meta.applies_to
+            (self.agent is None or agents is None or self.agent in agents)
+            and scope in self.meta.applies_to
             and self.meta.base in (None, base)
             and (self.meta.module is None or self.meta.module in modules)
         )
