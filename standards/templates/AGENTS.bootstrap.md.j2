@@ -1,0 +1,51 @@
+## 1. Environment validation
+
+`dev-standards validate` does not exist yet, so check this by hand before you start:
+
+- This file loaded whole. The generated part ends with the line `End of bootstrap standards.`
+  If you cannot see that line, your runtime cut the file off: read `AGENTS.md` from disk.
+- The files listed in section 4 exist. If one is missing, say so instead of guessing its rules.
+
+## 2. Load context first
+{% for std in context_loading %}
+
+### {{ std.meta.title }}
+
+{{ std.body }}
+{% endfor %}
+
+## 3. Mandatory principles
+
+These hold for every agent and every task. The detailed standards add to them.
+{% for std in principles %}
+
+### {{ std.meta.title }}
+
+{{ std.body }}
+{% endfor %}
+{% if graph_access %}
+
+### Graph access
+
+{{ graph_access }}
+{% endif %}
+
+## 4. Detailed standards
+
+Not loaded automatically. Read the file before you start the kind of work it covers. Each
+file states its tier: `Mandatory` (every agent must honor it), `Recommended`, `Optional`, or
+`Agent-specific` (one runtime only).
+
+| Read before | Standard | Tier |
+|---|---|---|
+{% for std in detailed %}
+| {{ std.meta.read_when }} | [`{{ std.output_path }}`]({{ std.output_path }}) | {{ std.meta.classification.label }} |
+{% endfor %}
+
+## 5. Session protocol
+{% for std in session_protocol %}
+
+{{ std.body }}
+{% endfor %}
+
+End of bootstrap standards.
