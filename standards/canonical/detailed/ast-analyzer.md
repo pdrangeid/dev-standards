@@ -10,21 +10,6 @@ module: ast-analyzer
 order: 140
 summary: Two-pass analysis, entity IDs, node and relationship vocabulary, output envelope.
 read_when: Changing codebase-graph-analyzer extraction or output
-sources:
-- claude/modules/ast-analyzer.md#Two-Pass Analysis Architecture
-- claude/modules/ast-analyzer.md#Entity ID Convention
-- claude/modules/ast-analyzer.md#Node Type Vocabulary
-- claude/modules/ast-analyzer.md#Relationship Type Vocabulary
-- claude/modules/ast-analyzer.md#`_add_relationship` Signature
-- claude/modules/ast-analyzer.md#Multi-Label Nodes
-- claude/modules/ast-analyzer.md#`safe_primitive()` — Always Use for Property Values
-- claude/modules/ast-analyzer.md#Output Package Format
-- claude/modules/ast-analyzer.md#Git Metadata
-- claude/modules/ast-analyzer.md#Configuration
-- claude/modules/ast-analyzer.md#Import Resolution Strategy
-- claude/modules/ast-analyzer.md#Order Index
-- claude/modules/ast-analyzer.md#Known Issues / Tech Debt
-- claude/modules/ast-analyzer.md#What NOT to Do (AST Analyzer)
 ---
 # Codebase graph analyzer (AST)
 

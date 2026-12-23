@@ -46,25 +46,31 @@ def test_bootstrap_render_is_compact_idempotent_and_drift_free(ws):
     assert ws.run("check").exit_code == 0
 
 
-def test_switching_layouts_keeps_notes_and_cleans_up(ws):
-    ws.yaml(modules=["neo4j"])
-    ws.run("render")
-    ws.agents.write_text(ws.agents.read_text() + "\nmy note\n")
-    ws.yaml(**BOOT)
-    ws.run("render")
+def test_full_layout_workspace_switches_and_keeps_notes(ws):
+    """A workspace rendered by an older version loses only its generated regions."""
+    ws.agents.write_text(
+        "<!-- BEGIN GENERATED: header -->\nold\n<!-- END GENERATED: header -->\n\n"
+        "<!-- BEGIN GENERATED: standards -->\nold\n"
+        "<!-- END GENERATED: standards -->\n\n"
+        "<!-- BEGIN GENERATED: workspace-rules -->\nold\n"
+        "<!-- END GENERATED: workspace-rules -->\n\n## Notes\n\nmy note\n"
+    )
+    ws.yaml(modules=["neo4j"])  # no layout key
+    assert ws.run("render").exit_code == 0
     text = ws.agents.read_text()
-    assert "my note" in text and "workspace-rules" not in text
+    assert "\nold\n" not in text and "workspace-rules" not in text
+    assert text.endswith("## Notes\n\nmy note\n")
     status = ws.path / "docs/STATUS.md"
     status.write_text("mine")
     ws.run("render")
     assert status.read_text() == "mine"
 
-    ws.yaml(modules=["neo4j"])
-    ws.run("render")
-    text = ws.agents.read_text()
-    assert "my note" in text and "BEGIN GENERATED: workspace-rules" in text
-    assert list((ws.path / "docs/standards").glob("*.md")) == []
-    assert status.read_text() == "mine"
+
+def test_explicit_full_layout_is_a_clear_error(ws):
+    ws.yaml(modules=["neo4j"], layout="full")
+    result = ws.run("check")
+    assert result.exit_code == 1
+    assert "full layout was removed" in " ".join(result.output.split())
 
 
 def test_dropped_module_is_stale_but_hand_written_files_are_not(ws):
@@ -89,18 +95,13 @@ def test_edited_detail_is_drift(ws):
     assert "neo4j.md: modified" in ws.run("check").output
 
 
-def test_size_gate_enforced_only_for_bootstrap(ws):
+def test_size_gate(ws):
     ws.yaml(**BOOT)
     ws.run("render")
     ws.agents.write_text(ws.agents.read_text() + "x" * FAIL_BYTES)
     for command in ("check", "render"):
         result = ws.run(command)
         assert result.exit_code == 1 and "limit 24,000" in result.output
-
-    ws.yaml(modules=["neo4j"])  # full layout: warned, not failed
-    assert ws.run("render").exit_code == 0
-    result = ws.run("check")
-    assert result.exit_code == 0 and "limit 24,000" in result.output
 
 
 def test_unknown_module_is_a_clear_error(ws):

@@ -5,18 +5,18 @@ import json
 import pytest
 import yaml
 
-from dev_standards.workspace.fragments import resolve_fragments_dir
+from dev_standards.standards.library import resolve_library
 from dev_standards.workspace.models import WorkspaceError, load_workspace
 from dev_standards.workspace.render import apply_plan, diff_plan, plan_render
 
 
 @pytest.fixture
-def fragments():
-    return resolve_fragments_dir()
+def library():
+    return resolve_library()
 
 
 @pytest.fixture
-def render(tmp_path, make_yaml, fragments):
+def render(tmp_path, make_yaml, library):
     """A render() callable bound to a workspace folder; yaml is re-read each call."""
     root = tmp_path / "ws"
     root.mkdir()
@@ -24,7 +24,7 @@ def render(tmp_path, make_yaml, fragments):
 
     def _render(path=None):
         ws = load_workspace(path or yaml_path)
-        return apply_plan(root, plan_render(ws, root, fragments))
+        return apply_plan(root, plan_render(ws, root, library))
 
     _render.root = root
     _render.yaml_path = yaml_path
@@ -70,23 +70,17 @@ def test_read_only_false_omits_flag_but_keeps_deny(render, make_yaml):
     assert deny == ["mcp__neo4j__write-cypher"]
 
 
-def test_agents_md_composition(render, fragments):
+def test_agents_md_composition(render, library):
     render()
     text = (render.root / "AGENTS.md").read_text()
-    assert text.count("<!-- BEGIN GENERATED:") == 4
+    assert text.count("<!-- BEGIN GENERATED:") == 3
     assert "# Workspace: test-ws" in text
     assert "A test workspace" in text
-    # core + selected module + workspace rules all composed from the fragment library
-    assert "# Claude Standards: Base Python Conventions" in text
-    assert "Neo4j" in text
+    # bootstrap rules + selected module + workspace rules from the canonical library
+    assert "### Engineering guardrails" in text and "### Graph write policy" in text
+    assert "### Working across repos" in text
     assert "Database: `lifeos-kg`" in text
-    assert (
-        "{{"
-        not in text.split("BEGIN GENERATED: workspace-rules")[1].split("END GENERATED")[
-            0
-        ]
-    )
-    assert text.rstrip().endswith("### Review Log")
+    assert "{{" not in text
 
 
 def test_repo_map_uses_role_fallback_and_absolute_paths(render, repos_root):
@@ -125,8 +119,8 @@ def test_hand_written_sections_preserved(render):
     agents = render.root / "AGENTS.md"
     text = agents.read_text()
     text = text.replace(
-        "## Notes\n\n(hand-written; preserved on re-render)",
-        "## Notes\n\nMy own note.\n\n## Extra\n\nMore hand-written text.",
+        "## Notes\n\n(hand-written",
+        "## Notes\n\nMy own note.\n\n## Extra\n\nMore hand-written text.\n\n(",
     )
     text = text.replace(
         "<!-- BEGIN GENERATED: header -->",
@@ -144,7 +138,7 @@ def test_edits_inside_generated_region_are_overwritten(render):
     render()
     agents = render.root / "AGENTS.md"
     agents.write_text(
-        agents.read_text().replace("## Precedence", "## Precedence HACKED")
+        agents.read_text().replace("### Graph access", "### Graph access HACKED")
     )
     assert "AGENTS.md" in render()
     assert "HACKED" not in agents.read_text()
@@ -206,7 +200,7 @@ def test_gitignore_appends_without_removing(render):
     )
 
 
-def test_session_scaffold_rendered_and_session_files_untouched(render, fragments):
+def test_session_scaffold_rendered_and_session_files_untouched(render, library):
     session = render.root / ".session"
     session.mkdir()
     (session / "2026-01-01-topic.md").write_text("mine")
@@ -214,10 +208,10 @@ def test_session_scaffold_rendered_and_session_files_untouched(render, fragments
     render()
     assert (session / "2026-01-01-topic.md").read_text() == "mine"
     assert (session / "_template.md").read_text() == (
-        fragments / "session-template.md"
+        library / "templates/session-template.md"
     ).read_text()
     assert (session / "specs/adr/_template.md").read_text() == (
-        fragments / "adr-template.md"
+        library / "templates/adr-template.md"
     ).read_text()
     assert (session / "specs/adr/index.md").is_file()
     assert (session / "archive/.gitkeep").is_file()
@@ -301,31 +295,31 @@ def test_malformed_markers_refuse_to_write(render):
     assert agents.read_text() == broken
 
 
-def test_diff_plan_reports_missing_and_modified(render, fragments):
+def test_diff_plan_reports_missing_and_modified(render, library):
     ws = load_workspace(render.yaml_path)
-    plan = plan_render(ws, render.root, fragments)
+    plan = plan_render(ws, render.root, library)
     assert {d.kind for d in diff_plan(render.root, plan)} == {"missing"}
 
     render()
-    assert diff_plan(render.root, plan_render(ws, render.root, fragments)) == []
+    assert diff_plan(render.root, plan_render(ws, render.root, library)) == []
 
     (render.root / ".mcp.json").write_text("{}\n")
     (render.root / "CLAUDE.md").unlink()
     drift = {
         d.path: d.kind
-        for d in diff_plan(render.root, plan_render(ws, render.root, fragments))
+        for d in diff_plan(render.root, plan_render(ws, render.root, library))
     }
     assert drift == {".mcp.json": "modified", "CLAUDE.md": "missing"}
 
 
-def test_local_settings_unrelated_keys_are_not_drift(render, fragments):
+def test_local_settings_unrelated_keys_are_not_drift(render, library):
     render()
     local = render.root / ".claude" / "settings.local.json"
     data = json.loads(local.read_text())
     data["somethingElse"] = True
     local.write_text(json.dumps(data, indent=2) + "\n")
     ws = load_workspace(render.yaml_path)
-    assert diff_plan(render.root, plan_render(ws, render.root, fragments)) == []
+    assert diff_plan(render.root, plan_render(ws, render.root, library)) == []
 
 
 def test_yaml_roundtrip_fixture_sanity(render):
@@ -343,14 +337,10 @@ def test_ops_workspace_without_graph(render, make_yaml):
     )
     root = render.root
     text = (root / "AGENTS.md").read_text()
-    assert "# Claude Standards: Base Ops Conventions" in text
-    assert "# Claude Module: Infrastructure Operations" in text
-    assert "Base Python Conventions" not in text
-    rules = text.split("BEGIN GENERATED: workspace-rules")[1].split("END GENERATED")[0]
-    assert "## Graph access" not in rules
-    assert "{{" not in rules
-    assert "\n\n\n" not in rules
-    assert "## Session protocol" in rules
+    assert "### Live host safety" in text and "docs/standards/ops-shell.md" in text
+    assert "python-tooling" not in text
+    assert "### Graph access" not in text
+    assert "{{" not in text and "\n\n\n" not in text
     assert json.loads((root / ".mcp.json").read_text()) == {"mcpServers": {}}
     settings = json.loads((root / ".claude/settings.json").read_text())
     assert settings["permissions"]["deny"] == []
@@ -359,14 +349,12 @@ def test_ops_workspace_without_graph(render, make_yaml):
 def test_switching_base_rewrites_standards_region_only(render, make_yaml):
     render()
     agents = render.root / "AGENTS.md"
-    agents.write_text(
-        agents.read_text().replace("### Next Steps", "### Next Steps\n\nmine")
-    )
+    agents.write_text(agents.read_text() + "\nmine\n")
     render(make_yaml("ops.yaml", standards={"base": "ops"}))
     text = agents.read_text()
-    assert "Base Ops Conventions" in text and "Base Python Conventions" not in text
-    assert "## Graph access" in text  # graph still configured
-    assert "### Next Steps\n\nmine" in text
+    assert "ops-shell.md" in text and "python-tooling.md" not in text
+    assert "### Graph access" in text  # graph still configured
+    assert text.endswith("\nmine\n")
 
 
 def test_unknown_base_is_a_clear_error(render, make_yaml):

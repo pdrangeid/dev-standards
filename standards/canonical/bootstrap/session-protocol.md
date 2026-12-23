@@ -7,9 +7,6 @@ load_mode: bootstrap
 section: session-protocol
 order: 10
 summary: What every session records at start, during work, and at close.
-sources:
-  - claude/base-src/common.md#Session Management
-  - claude/base-src/common.md#Session Close Checklist
 ---
 Session files are `.session/YYYY-MM-DD-topic.md`, copied from `.session/_template.md`
 (never edit the template). Read the session management standard (section 4) before you

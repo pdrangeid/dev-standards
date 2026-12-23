@@ -9,9 +9,6 @@ load_mode: on-demand
 order: 100
 summary: Session file format, ledger keys, ADR rules, and the start and close procedures.
 read_when: Starting, updating or closing a session file, or writing an ADR
-sources:
-- claude/base-src/common.md#Session Management
-- claude/base-src/common.md#Session Close Checklist
 ---
 # Session files, ledger and ADRs
 

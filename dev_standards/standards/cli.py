@@ -1,21 +1,14 @@
-"""``dev-standards standards`` commands: lint, size, lock."""
+"""``dev-standards standards`` commands: lint, size."""
 
 import logging
 from pathlib import Path
 
 import typer
-import yaml
 from rich.console import Console
 
 from dev_standards.logging_setup import configure_logging
 
-from .library import (
-    LOCK_NAME,
-    default_root,
-    legacy_hashes,
-    lint_library,
-    standard_files,
-)
+from .library import default_root, lint_library, standard_files
 from .render import FAIL_BYTES, WARN_BYTES, size_status
 
 logger = logging.getLogger(__name__)
@@ -71,17 +64,3 @@ def size(
     )
     if counts["fail"]:
         raise typer.Exit(1)
-
-
-@standards_app.command("lock")
-def lock(standards_dir: Path | None = _ROOT, debug: bool = _DEBUG) -> None:
-    """Record the legacy fragments' hashes after porting a change to standards/."""
-    configure_logging(debug)
-    root = (standards_dir or default_root()).resolve()
-    hashes = legacy_hashes(root.parent)
-    (root / LOCK_NAME).write_text(
-        "# sha256 of each legacy claude/ fragment when it was last ported here.\n"
-        "# Written by `dev-standards standards lock`.\n" + yaml.safe_dump(hashes)
-    )
-    logger.info(f"SUMMARY action=lock fragments={len(hashes)}")
-    console.print(f"✅ Locked {len(hashes)} legacy fragments")

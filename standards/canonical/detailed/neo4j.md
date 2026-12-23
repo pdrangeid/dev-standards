@@ -11,13 +11,6 @@ order: 110
 summary: lifeos-neo4j connections, idempotent MERGE patterns, CALL {} rules, APOC and schema
   governance.
 read_when: Writing Cypher, or any code that connects to Neo4j
-sources:
-- claude/modules/neo4j.md#Shared Neo4j Library — lifeos-neo4j
-- claude/modules/neo4j.md#Cypher Generation Standards
-- claude/modules/neo4j.md#CALL {} Subquery Rules
-- claude/modules/neo4j.md#Relationship Type Governance
-- claude/modules/neo4j.md#APOC Conventions
-- claude/modules/neo4j.md#What NOT to Do (Neo4j)
 ---
 # Neo4j and Cypher
 

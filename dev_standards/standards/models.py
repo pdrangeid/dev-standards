@@ -1,5 +1,6 @@
 """Pydantic model for the YAML frontmatter of a canonical standard."""
 
+import re
 from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
@@ -7,7 +8,8 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from dev_standards.bases import BASE_NAME_RE
+BASE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9-]*$")
+DEFAULT_BASE = "python"
 
 
 class StandardsError(Exception):
@@ -67,8 +69,6 @@ class StandardMeta(BaseModel):
     module: str | None = None
     section: Section | None = None  # bootstrap only
     read_when: str | None = None  # on-demand only: completes "Read before ..."
-    # Legacy fragment sections this standard was derived from: "<path>#<heading>".
-    sources: list[str] = Field(default_factory=list)
 
     @field_validator("summary", "read_when")
     @classmethod
@@ -85,15 +85,6 @@ class StandardMeta(BaseModel):
     def _valid_name(cls, v: str | None) -> str | None:
         if v is not None and not BASE_NAME_RE.match(v):
             raise ValueError(f"invalid name {v!r}")
-        return v
-
-    @field_validator("sources")
-    @classmethod
-    def _valid_sources(cls, v: list[str]) -> list[str]:
-        for ref in v:
-            path, _, heading = ref.partition("#")
-            if not path or not heading:
-                raise ValueError(f"source {ref!r} must be '<path>#<heading>'")
         return v
 
     @model_validator(mode="after")

@@ -1,6 +1,10 @@
 #!/bin/bash
 # =============================================================================
-# refresh-dev-standards.sh — Update auto-generated sections of AGENTS.md
+# refresh-dev-standards.sh — LEGACY: update the auto-generated part of an AGENTS.md
+#
+# For repos not yet on the compact layout. The rules it fetches are frozen at the git
+# tag legacy-claude-v1. Move a repo to the current standards with:
+#   dev-standards migrate
 #
 # Usage:
 #   ./refresh-dev-standards.sh [--agents-md <path>] [--dry-run]
@@ -39,10 +43,9 @@ set -euo pipefail
 # --- Defaults ----------------------------------------------------------------
 AGENTS_MD="AGENTS.md"
 DRY_RUN=false
-DEV_STANDARDS_RAW_MAIN="https://raw.githubusercontent.com/pdrangeid/dev-standards/main/claude"
-DEV_STANDARDS_RAW_DEV="https://raw.githubusercontent.com/pdrangeid/dev-standards/develop/claude"
-DEV_STANDARDS_RAW="${DEV_STANDARDS_RAW:-$DEV_STANDARDS_RAW_DEV}"  # default to develop branch for latest updates
-#DEV_STANDARDS_RAW="https://raw.githubusercontent.com/pdrangeid/dev-standards/main/claude"
+# The old inline fragments are frozen at this tag; they left develop with ADR-0006.
+LEGACY_TAG="legacy-claude-v1"
+DEV_STANDARDS_RAW="${DEV_STANDARDS_RAW:-https://raw.githubusercontent.com/pdrangeid/dev-standards/${LEGACY_TAG}/claude}"
 
 # --- Flag parsing ------------------------------------------------------------
 i=0
@@ -67,6 +70,15 @@ SESSION_DIR="${AGENTS_DIR}/.session"
 ADR_DIR="${SESSION_DIR}/specs/adr"
 ARCHIVE_DIR="${SESSION_DIR}/archive"
 
+if [ -f "${AGENTS_DIR}/repo-standards.yaml" ]; then
+    echo "❌ This repo uses the compact layout (repo-standards.yaml)."
+    echo "   Run 'dev-standards generate' here instead. Nothing was changed."
+    exit 1
+fi
+echo "⚠️  Legacy layout: these rules are frozen at ${LEGACY_TAG} and get no updates."
+echo "   Run 'dev-standards migrate' in the repo to move to the current standards."
+echo ""
+
 # --- Shared helpers ------------------------------------------------------------
 
 # Print the base named in AUTO-GENERATED header line $1: "python" for a plain
@@ -76,7 +88,7 @@ parse_base_name() {
     local header="$1" token
     token=$(printf '%s\n' "$header" | sed -n 's/^<!-- AUTO-GENERATED: \([^ ]*\) .*/\1/p')
     case "$token" in
-        base | base@*) echo python ;;  # base@<sha>: the form shown in claude/HEADER.md
+        base | base@*) echo python ;;  # base@<sha>: an early header form
         base:*)
             local name="${token#base:}"
             [[ "$name" =~ ^[a-z0-9][a-z0-9-]*$ ]] || return 1
@@ -86,7 +98,7 @@ parse_base_name() {
     esac
 }
 
-# Built base file for base name $1 (mirrors dev_standards/bases.py base_filename).
+# Built base file for base name $1 at the frozen tag.
 base_file_for() {
     if [ "$1" = python ]; then echo base.md; else echo "base-$1.md"; fi
 }

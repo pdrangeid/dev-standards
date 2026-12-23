@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-23-dev-standards-phase4-single-repo-and-cleanup
 title: Multi-agent dev-standards, Phase 4. Single-repo compact AGENTS.md & legacy claude/ retirement
-status: draft
+status: active
 status_reason: null
 created: 2026-12-23
 repos:
@@ -87,7 +87,11 @@ directory.
 ## Ledger
 
 ```yaml session-ledger
-runs: []
+runs:
+  - date: 2026-12-23
+    surface: claude-code-cli@cranston-llm
+    summary: In progress.
+    commits: []
 outcome: null
 decisions:
   - id: D1

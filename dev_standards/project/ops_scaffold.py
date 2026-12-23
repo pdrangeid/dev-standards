@@ -1,8 +1,7 @@
-"""Files for a new ops-base repo (layout from ``claude/base-src/ops.md``).
+"""Files for a new ops-base repo (layout from the ``ops-project`` standard).
 
-Only the ``AGENTS.md`` header stub is written here. Its standards body and the
-``.session/`` scaffold come from ``refresh-dev-standards.sh`` (D7), so an ops repo made
-by ``project new`` is byte-for-byte what a later refresh would produce.
+The standards in ``AGENTS.md``, ``docs/standards/`` and the ``.session/`` scaffold come
+from ``generate``, so a new repo has no drift from the start.
 """
 
 # Tracked directories get a .gitkeep; backups/ exists but is gitignored.
@@ -32,39 +31,28 @@ ENV_EXAMPLE = """\
 # Copy to .env (mode 600, gitignored) and fill in on the host that runs them.
 """
 
-CLAUDE_MD = "@AGENTS.md\n\n## Claude Code\n"
-
-
-def agents_stub(name: str, purpose: str, modules: list[str]) -> str:
-    """Header + Project-Specific seed; refresh fills in everything above the split."""
-    return f"""\
-<!-- AUTO-GENERATED: base:ops + modules[{",".join(modules)}] -->
-
+# `generate` adds the standards above this section and never changes it.
+AGENTS_MD = """\
 ## Project-Specific
-
-> This section is maintained by Claude during coding sessions.
-> Run `refresh-dev-standards.sh` to update the auto-generated sections above
-> without touching anything below this line.
-
-### Overview
-
-{purpose}
 
 ### Layout
 
 `scripts/` entry points, `lib/` sourced helpers, `config/` non-secret config,
 `hosts/<host>/` per-host records, `runbooks/` procedures, `backups/` (gitignored).
 Update this when the layout changes.
+"""
 
-### Next Steps
+
+def status(name: str) -> str:
+    """docs/STATUS.md with the first next step."""
+    return f"""\
+# Status
+
+## Next Steps
 
 1. Fill in README Quick Start and the ARCHITECTURE component table for {name}.
 
-### Technical Debt
-
-_None yet._
-
-### Review Log
+## Technical Debt
 """
 
 

@@ -1,4 +1,4 @@
-"""Compile a workspace: compute desired file contents, then apply or diff them.
+"""Compile a workspace or a single repo: compute file contents, then apply or diff.
 
 ``plan_render`` never writes; it reads the current files whose hand-written or
 unrelated content must survive. ``generate`` and ``generate --check`` are built on the
@@ -11,10 +11,10 @@ Ownership of the shared files (agent files are described in ``dev_standards.adap
   ensure-lines     .gitignore (missing required lines appended, nothing removed)
   create-if-absent .session/specs/adr/index.md, .session/archive/.gitkeep
 
-With ``standards.layout: bootstrap`` AGENTS.md is the compact bootstrap file, the
-detailed standards are fully generated in docs/standards/, and docs/STATUS.md is
-created if absent. A plan value of None means the file must not exist; see
-``adapters.models`` for the other non-text values.
+AGENTS.md is the compact bootstrap file, the detailed standards are fully generated in
+docs/standards/, and docs/STATUS.md is created if absent. A single repo gets the same
+files except .mcp.json, .env.example and the repo map. A plan value of None means the
+file must not exist; see ``adapters.models`` for the other non-text values.
 
 An agent that is turned off has its files released: deleted, or stripped of our keys
 where the user's own content shares the file.
@@ -30,7 +30,7 @@ from pathlib import Path
 from dev_standards.adapters import ADAPTERS
 from dev_standards.adapters.base import AdapterError, dump_json
 from dev_standards.adapters.models import Desired, Link, Remainder, Script
-from dev_standards.bases import base_filename
+from dev_standards.standards.library import read_template
 from dev_standards.standards.models import StandardsError
 from dev_standards.standards.render import (
     GENERATED_MARK,
@@ -39,30 +39,32 @@ from dev_standards.standards.render import (
     select_standards,
 )
 
-from .fragments import (
-    compose_standards,
-    graph_access,
-    read_fragment,
-    workspace_rules,
-)
 from .manifest import MANIFEST_NAME, Manifest, changed_sources, digest, load_manifest
-from .models import Workspace, WorkspaceError
+from .models import (
+    REPO_YAML_NAME,
+    YAML_NAME,
+    RepoTarget,
+    Workspace,
+    WorkspaceError,
+)
 from .registry import lookup_purpose
 
 logger = logging.getLogger(__name__)
 
 MARKER_RE = re.compile(r"<!-- (BEGIN|END) GENERATED: ([A-Za-z0-9_-]+) -->")
 NOTES_STUB = (
-    "## Notes\n\n(hand-written; preserved on re-render)\n\n"
-    "### Next Steps\n\n### Technical Debt\n\n### Review Log\n"
-)
-BOOTSTRAP_NOTES_STUB = (
     "## Notes\n\n(hand-written; preserved on re-render. Keep it short: Next Steps and "
     "Technical Debt live in docs/STATUS.md, the Review Log in .session/archive/.)\n"
 )
+REPO_STUB = (
+    "## Project-Specific\n\n(hand-written; preserved by generate. Keep it short: Next "
+    "Steps and\nTechnical Debt live in docs/STATUS.md, the Review Log in "
+    ".session/archive/.)\n"
+)
+# First line of an AGENTS.md written by the retired refresh script.
+LEGACY_MARK = "<!-- AUTO-GENERATED:"
 STATUS_STUB = "# Status\n\n## Next Steps\n\n## Technical Debt\n"
 GITIGNORE_LINES = [".env"]  # plus each enabled adapter's own lines
-YAML_SOURCE = "workspace.yaml"
 REGISTRY_SOURCE = "repo registry"
 
 
@@ -111,15 +113,15 @@ def _find_region(text: str, name: str) -> tuple[int, int] | None:
 
 
 def _insert_region(text: str, block: str) -> str:
-    """Insert a region before the ``## Notes`` heading (outside regions), or append."""
+    """Insert a region before the hand-written section (outside regions), or append."""
     last_end = max(
         (m.end() for m in MARKER_RE.finditer(text) if m.group(1) == "END"), default=0
     )
-    notes = re.compile(r"(?m)^## Notes\s*$").search(text, last_end)
+    notes = re.compile(r"(?m)^## (Notes|Project-Specific)\s*$").search(text, last_end)
     if notes:
         return text[: notes.start()] + block + "\n\n" + text[notes.start() :]
     logger.debug(
-        "No '## Notes' heading found after generated regions; appending region"
+        "No hand-written section found after generated regions; appending region"
     )
     return text.rstrip("\n") + "\n\n" + block + "\n"
 
@@ -204,6 +206,31 @@ def render_gitignore(existing: str | None, extra: Sequence[str] = ()) -> str:
     return text + "\n".join(missing) + "\n"
 
 
+def graph_access(ws: Workspace | RepoTarget) -> str:
+    """The workspace's graph rules, derived from the ``graph`` section."""
+    g = ws.graph
+    if g is None:
+        return ""
+    lines = [f"Database: `{g.database}`."]
+    if g.profile:
+        lines.append(
+            f"Pipeline tools connect through the lifeos-neo4j profile `{g.profile}`; "
+            "the MCP server uses the database above."
+        )
+    if g.allow_writes:
+        lines.append(
+            "The MCP write tool is enabled (`graph.allow_writes`). Before an ad-hoc "
+            "write, state what it creates or changes; record the result in the "
+            "session ledger."
+        )
+    else:
+        lines.append(
+            "Ad-hoc Cypher is read-only. Graph writes happen only by running "
+            "pipeline tools."
+        )
+    return " ".join(lines)
+
+
 # --- Plan / apply / diff -----------------------------------------------------------
 
 
@@ -217,39 +244,32 @@ def _read_existing(path: Path) -> str | None:
 
 @dataclass
 class _Parts:
-    """The standards text of a workspace, with the source files behind it."""
+    """The standards text of a target, with the source files behind it."""
 
-    standards: str
-    rules: str | None  # None when the rules are part of the bootstrap body
+    body: str
     details: dict[str, str]
     agents_md_sources: dict[str, Path]  # label -> file
     detail_sources: dict[str, tuple[str, Path]]  # output path -> (label, file)
 
 
-def _bootstrap_parts(
-    ws: Workspace, fragments_dir: Path, agents: Sequence[str]
-) -> _Parts:
-    """Compact body and detailed files, from ``standards/`` beside ``claude/``."""
-    root = Path(fragments_dir).parent / "standards"
-    try:
-        chosen = select_standards(
-            root,
-            scope="workspace",
-            base=ws.standards.base,
-            modules=ws.standards.modules,
-            agents=agents,
-        )
-        body, details = render_bootstrap(root, chosen, graph_access=graph_access(ws))
-    except StandardsError as e:
-        raise WorkspaceError(str(e)) from e
-    label = {s.path: f"standards/{s.path.relative_to(root).as_posix()}" for s in chosen}
-    template = root / "templates" / TEMPLATE_NAME
+def _parts(ws: Workspace | RepoTarget, library: Path, agents: Sequence[str]) -> _Parts:
+    """Compact AGENTS.md body and detailed files, from the canonical standards."""
+    chosen = select_standards(
+        library,
+        scope=ws.scope,
+        base=ws.standards.base,
+        modules=ws.standards.modules,
+        agents=agents,
+    )
+    body, details = render_bootstrap(library, chosen, graph_access=graph_access(ws))
+    label = {
+        s.path: f"standards/{s.path.relative_to(library).as_posix()}" for s in chosen
+    }
     # Every chosen standard feeds AGENTS.md: inline, or as a row of the pointer table.
-    sources = {f"standards/templates/{TEMPLATE_NAME}": template}
+    sources = {_template_label(TEMPLATE_NAME): library / "templates" / TEMPLATE_NAME}
     sources.update({label[s.path]: s.path for s in chosen})
     return _Parts(
-        standards=body,
-        rules=None,
+        body=body,
         details=details,
         agents_md_sources=sources,
         detail_sources={
@@ -260,19 +280,8 @@ def _bootstrap_parts(
     )
 
 
-def _full_parts(ws: Workspace, fragments_dir: Path) -> _Parts:
-    """Every rule inline, from the ``claude/`` fragments."""
-    names = [base_filename(ws.standards.base)]
-    names += [f"modules/{m}.md" for m in [*ws.standards.modules, "workspace"]]
-    return _Parts(
-        standards=compose_standards(
-            fragments_dir, ws.standards.modules, ws.standards.base
-        ),
-        rules=workspace_rules(fragments_dir, ws),
-        details={},
-        agents_md_sources={f"claude/{n}": Path(fragments_dir) / n for n in names},
-        detail_sources={},
-    )
+def _template_label(name: str) -> str:
+    return f"standards/templates/{name}"
 
 
 def _stale_standards(
@@ -295,7 +304,11 @@ def _owner(rel: str) -> str | None:
 
 
 def _released(
-    ws: Workspace, root: Path, old: Manifest, plan: dict[str, Desired], kept: set[str]
+    ws: Workspace | RepoTarget,
+    root: Path,
+    old: Manifest,
+    plan: dict[str, Desired],
+    kept: set[str],
 ) -> dict[str, Desired]:
     """Agent files from the last generate that this workspace no longer produces."""
     released: dict[str, Desired] = {}
@@ -319,7 +332,7 @@ def _released(
 
 
 def _agent_files(
-    ws: Workspace, root: Path, agents: Sequence[str]
+    ws: Workspace | RepoTarget, root: Path, agents: Sequence[str]
 ) -> dict[str, Desired]:
     plan: dict[str, Desired] = {}
     for name in agents:
@@ -328,9 +341,9 @@ def _agent_files(
 
 
 def _build_manifest(
-    ws: Workspace,
+    ws: Workspace | RepoTarget,
     root: Path,
-    fragments_dir: Path,
+    library: Path,
     parts: _Parts,
     managed: Sequence[str],
 ) -> Manifest:
@@ -339,76 +352,95 @@ def _build_manifest(
     paths = dict(parts.agents_md_sources)
     paths.update(dict(parts.detail_sources.values()))
     sources: dict[str, str] = {}
-    yaml_text = _read_existing(root / YAML_SOURCE)
+    config = ws.config_name
+    yaml_text = _read_existing(root / config)
     # The yaml may not be in place yet (tests, a dry run); hash the parsed model then.
-    sources[YAML_SOURCE] = digest(yaml_text or ws.model_dump_json())
+    sources[config] = digest(yaml_text or ws.model_dump_json())
     if ws.registry_dir:
         purposes = [lookup_purpose(r.name, ws.registry_dir) or "" for r in ws.repos]
         sources[REGISTRY_SOURCE] = digest("\n".join(purposes))
     for rel in managed:
         if rel == "AGENTS.md":
-            files[rel] = [YAML_SOURCE, *parts.agents_md_sources]
+            files[rel] = [config, *parts.agents_md_sources]
             if ws.registry_dir:
                 files[rel].append(REGISTRY_SOURCE)
         elif rel in parts.detail_sources:
             files[rel] = [parts.detail_sources[rel][0]]
         elif rel in SESSION_TEMPLATES:
-            label = f"claude/{SESSION_TEMPLATES[rel]}"
-            paths[label] = Path(fragments_dir) / SESSION_TEMPLATES[rel]
+            label = _template_label(SESSION_TEMPLATES[rel])
+            paths[label] = library / "templates" / SESSION_TEMPLATES[rel]
             files[rel] = [label]
         else:
-            files[rel] = [YAML_SOURCE]
+            files[rel] = [config]
     sources.update({label: digest(path.read_text()) for label, path in paths.items()})
     return Manifest(sources=sources, files=files)
 
 
+def _agents_md(ws: Workspace | RepoTarget, root: Path, body: str) -> str:
+    """AGENTS.md with fresh generated regions and untouched hand-written text."""
+    existing = _read_existing(root / "AGENTS.md")
+    if ws.is_repo:
+        if existing is not None and existing.startswith(LEGACY_MARK):
+            raise WorkspaceError(
+                f"{root / 'AGENTS.md'} still has the old layout; run "
+                "dev-standards migrate"
+            )
+        regions = {
+            "header": f"# {ws.name}\n\n{ws.description}".rstrip()
+            + "\n\n<!-- Generated by `dev-standards generate` from "
+            f"{ws.config_name}. Edit outside GENERATED regions only. -->",
+            "standards": body,
+        }
+        return merge_regions(existing, regions, REPO_STUB)
+    regions = {
+        "header": f"# Workspace: {ws.name}\n\n{ws.description}".rstrip()
+        + "\n\n<!-- Rendered by `dev-standards workspace render` from workspace.yaml. "
+        "Edit outside GENERATED regions only. -->",
+        "standards": body,
+        "workspace-rules": None,  # a region of the retired full layout
+        "repo-map": repo_map(ws),
+    }
+    return merge_regions(existing, regions, NOTES_STUB)
+
+
 def plan_render(
-    ws: Workspace,
+    ws: Workspace | RepoTarget,
     root: Path,
-    fragments_dir: Path,
+    library: Path,
     agents: Sequence[str] | None = None,
 ) -> dict[str, Desired]:
     """Return ``{relative path: desired state}``; None means "must not exist".
 
-    ``agents`` replaces ``agents.enabled`` for this plan only. The files of an agent
-    that the yaml enables but the override leaves out are then not part of the plan.
+    ``library`` is the ``standards/`` folder. ``agents`` replaces ``agents.enabled`` for
+    this plan only. The files of an agent that the yaml enables but the override leaves
+    out are then not part of the plan.
     """
-    root = Path(root).resolve()
+    try:
+        return _plan(ws, Path(root).resolve(), Path(library), agents)
+    except (AdapterError, StandardsError) as e:
+        raise WorkspaceError(str(e)) from e
+
+
+def _plan(
+    ws: Workspace | RepoTarget,
+    root: Path,
+    library: Path,
+    agents: Sequence[str] | None,
+) -> dict[str, Desired]:
     selected = list(agents if agents is not None else ws.agents.enabled)
     kept = set(ws.agents.enabled) - set(selected)
     old = load_manifest(root) or Manifest()
-    bootstrap = ws.standards.layout == "bootstrap"
-    parts = (
-        _bootstrap_parts(ws, fragments_dir, selected)
-        if bootstrap
-        else _full_parts(ws, fragments_dir)
-    )
-    agents_regions: dict[str, str | None] = {
-        "header": f"# Workspace: {ws.name}\n\n{ws.description}".rstrip()
-        + "\n\n<!-- Rendered by `dev-standards workspace render` from workspace.yaml. "
-        "Edit outside GENERATED regions only. -->",
-        "standards": parts.standards,
-        "workspace-rules": parts.rules,
-        "repo-map": repo_map(ws),
-    }
-    plan: dict[str, Desired] = {
-        "AGENTS.md": merge_regions(
-            _read_existing(root / "AGENTS.md"),
-            agents_regions,
-            BOOTSTRAP_NOTES_STUB if bootstrap else NOTES_STUB,
-        ),
-        ".mcp.json": dump_json({"mcpServers": ws.mcp_servers(root)}),
-        ".env.example": render_env_example(ws),
-    }
+    parts = _parts(ws, library, selected)
+    plan: dict[str, Desired] = {"AGENTS.md": _agents_md(ws, root, parts.body)}
+    if not ws.is_repo:
+        plan[".mcp.json"] = dump_json({"mcpServers": ws.mcp_servers(root)})
+        plan[".env.example"] = render_env_example(ws)
     for rel, name in SESSION_TEMPLATES.items():
-        plan[rel] = read_fragment(fragments_dir, name)
+        plan[rel] = read_template(library, name)
     plan.update(parts.details)
-    try:
-        plan.update(_agent_files(ws, root, selected))
-        released = _released(ws, root, old, plan, kept)
-    except AdapterError as e:
-        raise WorkspaceError(str(e)) from e
-    manifest = _build_manifest(ws, root, fragments_dir, parts, list(plan))
+    plan.update(_agent_files(ws, root, selected))
+    released = _released(ws, root, old, plan, kept)
+    manifest = _build_manifest(ws, root, library, parts, list(plan))
     for rel, sources in old.files.items():
         if _owner(rel) in kept and rel not in manifest.files:
             manifest.files[rel] = sources
@@ -421,27 +453,24 @@ def plan_render(
     plan.update(_stale_standards(root, parts.details, sorted(kept)))
     ignore = [line for name in selected for line in ADAPTERS[name].gitignore(ws)]
     plan[".gitignore"] = render_gitignore(_read_existing(root / ".gitignore"), ignore)
-    plan.update(_create_only(root, fragments_dir))
-    if bootstrap and not (root / "docs/STATUS.md").exists():
+    plan.update(_create_only(root, library))
+    if not (root / "docs/STATUS.md").exists():
         plan["docs/STATUS.md"] = STATUS_STUB
     plan[MANIFEST_NAME] = manifest.dump()
     return plan
 
 
-# Templates owned by dev-standards. Mirrors what ``refresh-dev-standards.sh`` does for
-# single repos; session files themselves are never part of the plan.
+# Templates owned by dev-standards; session files themselves are never in the plan.
 SESSION_TEMPLATES = {
     ".session/_template.md": "session-template.md",
     ".session/specs/adr/_template.md": "adr-template.md",
 }
 
 
-def _create_only(root: Path, fragments_dir: Path) -> dict[str, str]:
+def _create_only(root: Path, library: Path) -> dict[str, str]:
     """The ADR index and archive folder, only when they are absent."""
     wanted = {
-        ".session/specs/adr/index.md": read_fragment(
-            fragments_dir, "adr-index-template.md"
-        ),
+        ".session/specs/adr/index.md": read_template(library, "adr-index-template.md"),
         ".session/archive/.gitkeep": "",
     }
     return {rel: text for rel, text in wanted.items() if not (root / rel).exists()}
@@ -471,6 +500,7 @@ def diff_plan(root: Path, plan: dict[str, Desired]) -> list[Drift]:
         if isinstance(recorded, str)
         else Manifest()
     )
+    config = next((n for n in (REPO_YAML_NAME, YAML_NAME) if n in new.sources), "")
     drift = []
     for rel, desired in plan.items():
         path = root / rel
@@ -482,17 +512,19 @@ def diff_plan(root: Path, plan: dict[str, Desired]) -> list[Drift]:
             kind = "missing"
         else:
             kind = "modified"
-        drift.append(Drift(rel, kind, _cause(rel, kind, old, new)))
+        drift.append(Drift(rel, kind, _cause(rel, kind, old, new, config)))
     return drift
 
 
-def _cause(rel: str, kind: str, old: Manifest | None, new: Manifest) -> str:
+def _cause(
+    rel: str, kind: str, old: Manifest | None, new: Manifest, config: str
+) -> str:
     """Name the canonical source behind one difference."""
     if kind == "stale":
         owner = _owner(rel)
         what = f"{owner} files" if owner else "standards"
-        return f"{YAML_SOURCE} no longer selects these {what}"
-    origin = ", ".join(new.files.get(rel, [YAML_SOURCE]))
+        return f"{config} no longer selects these {what}"
+    origin = ", ".join(new.files.get(rel, [config]))
     if old is None:
         return f"no manifest yet; generated from {origin}"
     if kind == "missing" and rel in old.files:

@@ -83,7 +83,7 @@ class CopilotAdapter:
         """Only the files switched on under ``agents.copilot``."""
         options = ws.agents.copilot
         plan: dict[str, Desired] = {}
-        if options.emit_code_workspace:
+        if options.emit_code_workspace and not ws.is_repo:
             path = root / f"{ws.name}{SUFFIX}"
             plan[path.name] = render_code_workspace(ws, read_text(path), path)
         if options.emit_instructions_pointer:
@@ -94,7 +94,7 @@ class CopilotAdapter:
                     "set agents.copilot.emit_instructions_pointer: false"
                 )
             plan[INSTRUCTIONS] = POINTER
-        if options.emit_vscode_mcp_shim:
+        if options.emit_vscode_mcp_shim and not ws.is_repo:
             path = root / VSCODE_MCP
             plan[VSCODE_MCP] = render_vscode_mcp(
                 ws.mcp_servers(root), read_text(path), path
@@ -103,7 +103,7 @@ class CopilotAdapter:
 
     def gitignore(self, ws: "Workspace") -> list[str]:
         """The workspace file holds absolute repo paths."""
-        if not ws.agents.copilot.emit_code_workspace:
+        if ws.is_repo or not ws.agents.copilot.emit_code_workspace:
             return []
         return [f"{ws.name}{SUFFIX}"]
 

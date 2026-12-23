@@ -1,10 +1,14 @@
-"""Pydantic model for ``workspace.yaml`` — a workspace's single source of truth."""
+"""Pydantic models for ``workspace.yaml`` and ``repo-standards.yaml``.
+
+Both are a ``Target``: the single source of truth for one folder's generated files. A
+workspace adds sibling repos, a graph and MCP servers.
+"""
 
 import logging
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Literal
+from typing import ClassVar, Literal, TypeVar
 
 import yaml
 from pydantic import (
@@ -17,17 +21,19 @@ from pydantic import (
 )
 
 from dev_standards.adapters.models import AgentName, CapabilityName
-from dev_standards.bases import BASE_NAME_RE, DEFAULT_BASE
+from dev_standards.standards.models import BASE_NAME_RE, DEFAULT_BASE
 
 logger = logging.getLogger(__name__)
 
+YAML_NAME = "workspace.yaml"
+REPO_YAML_NAME = "repo-standards.yaml"
 DEFAULT_AGENTS: tuple[AgentName, ...] = ("claude",)
 
 _NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 
 
 class WorkspaceError(Exception):
-    """Any user-facing workspace problem (bad yaml, missing dir, bad markers)."""
+    """Any user-facing target problem (bad yaml, missing dir, bad markers)."""
 
 
 @dataclass(frozen=True)
@@ -162,16 +168,23 @@ class Mcp(BaseModel):
 
 
 class Standards(BaseModel):
-    """Which dev-standards fragments compose the workspace AGENTS.md."""
+    """Which canonical standards the target gets."""
 
     model_config = ConfigDict(extra="forbid")
 
-    # Which base: `python` (claude/base.md) or e.g. `ops` (claude/base-ops.md).
     base: str = DEFAULT_BASE
     modules: list[str] = Field(default_factory=list)  # base + workspace are implicit
-    # `full` inlines every rule in AGENTS.md (from claude/). `bootstrap` renders a
-    # compact AGENTS.md plus on-demand files in docs/standards/ (from standards/).
-    layout: Literal["full", "bootstrap"] = "full"
+    # The only layout. The key stays valid because existing files set it.
+    layout: Literal["bootstrap"] = "bootstrap"
+
+    @field_validator("layout", mode="before")
+    @classmethod
+    def _full_is_gone(cls, v: object) -> object:
+        if v == "full":
+            raise ValueError(
+                "the full layout was removed (ADR-0006); delete the layout key"
+            )
+        return v
 
     @field_validator("base")
     @classmethod
@@ -237,30 +250,87 @@ class Requirement(BaseModel):
     required: bool = False
 
 
-class Workspace(BaseModel):
-    """Validated ``workspace.yaml``."""
+class Target(BaseModel):
+    """What every compiled folder declares, whether a workspace or a single repo."""
 
     model_config = ConfigDict(extra="forbid")
 
+    config_name: ClassVar[str]
+    scope: ClassVar[str]  # which standards apply: their `applies_to`
+    is_repo: ClassVar[bool] = False
+
     name: str
     description: str = ""
-    repos_root: Path
-    registry_dir: Path | None = None  # where <repo>_registry.yaml files live
-    repos: list[Repo] = Field(min_length=1)
-    # Optional: a workspace with no graph gets no Graph access rules.
-    graph: Graph | None = None
-    mcp: Mcp = Field(default_factory=Mcp)
     standards: Standards = Field(default_factory=Standards)
     agents: Agents = Field(default_factory=Agents)
-    # What this workspace needs. What each runtime supports is in its adapter.
+    # What this folder needs. What each runtime supports is in its adapter.
     capabilities: dict[CapabilityName, Requirement] = Field(default_factory=dict)
 
     @field_validator("name")
     @classmethod
     def _valid_name(cls, v: str) -> str:
         if not _NAME_RE.match(v):
-            raise ValueError(f"invalid workspace name {v!r}")
+            raise ValueError(f"invalid name {v!r}")
         return v
+
+
+class RepoTarget(Target):
+    """Validated ``repo-standards.yaml``: one standalone repo.
+
+    Its MCP servers, ``.env.example`` and local settings are the repo's own business,
+    so none of them is managed here.
+    """
+
+    config_name: ClassVar[str] = REPO_YAML_NAME
+    scope: ClassVar[str] = "code"
+    is_repo: ClassVar[bool] = True
+
+    @property
+    def repos(self) -> list[Repo]:
+        """A repo has no sibling repos."""
+        return []
+
+    @property
+    def graph(self) -> None:
+        """No managed graph target."""
+        return None
+
+    @property
+    def mcp(self) -> Mcp:
+        """No managed MCP servers."""
+        return Mcp()
+
+    @property
+    def registry_dir(self) -> None:
+        """No repo map, so no descriptions to look up."""
+        return None
+
+    @property
+    def allow_writes(self) -> bool:
+        """No managed graph, so no write policy to open up."""
+        return False
+
+    def write_tools(self) -> list[tuple[str, str]]:
+        """No managed MCP servers, so no write tools."""
+        return []
+
+    def missing_paths(self) -> list[Path]:
+        """Nothing outside the repo is needed."""
+        return []
+
+
+class Workspace(Target):
+    """Validated ``workspace.yaml``."""
+
+    config_name: ClassVar[str] = YAML_NAME
+    scope: ClassVar[str] = "workspace"
+
+    repos_root: Path
+    registry_dir: Path | None = None  # where <repo>_registry.yaml files live
+    repos: list[Repo] = Field(min_length=1)
+    # Optional: a workspace with no graph gets no Graph access rules.
+    graph: Graph | None = None
+    mcp: Mcp = Field(default_factory=Mcp)
 
     @field_validator("repos_root")
     @classmethod
@@ -346,11 +416,11 @@ class Workspace(BaseModel):
         return [p for r in self.repos if not (p := self.repo_path(r)).is_dir()]
 
 
-def load_workspace(path: Path, *, check_paths: bool = True) -> Workspace:
-    """Load and validate ``workspace.yaml``; raise WorkspaceError on any problem.
+_T = TypeVar("_T", bound=Target)
 
-    With ``check_paths`` the repo directories must exist on this machine.
-    """
+
+def _load(path: Path, model: type[_T]) -> _T:
+    """Load and validate one config file; raise WorkspaceError on any problem."""
     try:
         raw = yaml.safe_load(Path(path).read_text())
     except OSError as e:
@@ -360,13 +430,18 @@ def load_workspace(path: Path, *, check_paths: bool = True) -> Workspace:
     if not isinstance(raw, dict):
         raise WorkspaceError(f"{path} must contain a YAML mapping at the top level")
     try:
-        ws = Workspace.model_validate(raw)
+        return model.model_validate(raw)
     except ValidationError as e:
         problems = "; ".join(
             f"{'.'.join(str(p) for p in err['loc'])}: {err['msg']}"
             for err in e.errors()
         )
         raise WorkspaceError(f"Invalid {path}: {problems}") from e
+
+
+def load_workspace(path: Path, *, check_paths: bool = True) -> Workspace:
+    """Load ``workspace.yaml``; with ``check_paths`` the repo dirs must exist."""
+    ws = _load(path, Workspace)
     if check_paths:
         missing = ws.missing_paths()
         if missing:
@@ -374,3 +449,20 @@ def load_workspace(path: Path, *, check_paths: bool = True) -> Workspace:
             raise WorkspaceError(f"Repo directories not found: {listing}")
     logger.debug(f"Loaded workspace {ws.name} with {len(ws.repos)} repos from {path}")
     return ws
+
+
+def load_target(root: Path, *, check_paths: bool = True) -> Workspace | RepoTarget:
+    """Load whichever config file the folder has; exactly one must exist."""
+    workspace, repo = root / YAML_NAME, root / REPO_YAML_NAME
+    if workspace.is_file() and repo.is_file():
+        raise WorkspaceError(
+            f"{root} has both {YAML_NAME} and {REPO_YAML_NAME}; keep one"
+        )
+    if repo.is_file():
+        return _load(repo, RepoTarget)
+    if not workspace.is_file():
+        raise WorkspaceError(
+            f"{root} has no {YAML_NAME} (a workspace) or {REPO_YAML_NAME} (a single "
+            "repo). For a repo on the old layout, run dev-standards migrate"
+        )
+    return load_workspace(workspace, check_paths=check_paths)

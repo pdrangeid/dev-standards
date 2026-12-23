@@ -10,20 +10,6 @@ module: live-exporter
 order: 150
 summary: Driver handling, export profiles, amplifier payload and schema governance.
 read_when: Changing the strategic exporter
-sources:
-- claude/modules/live-exporter.md#Strategic Exporter Overview
-- claude/modules/live-exporter.md#Driver & Session Management
-- claude/modules/live-exporter.md#Configuration Architecture
-- claude/modules/live-exporter.md#Export Profile System
-- claude/modules/live-exporter.md#Amplifier Payload Structure
-- claude/modules/live-exporter.md#GraphSchema & SchemaElement Pattern
-- claude/modules/live-exporter.md#Backup & Restore
-- claude/modules/live-exporter.md#Tier Detection
-- claude/modules/live-exporter.md#LLM Prompt Management
-- claude/modules/live-exporter.md#Lesson Logging Protocol (Graph-Native)
-- claude/modules/live-exporter.md#Additional Node Labels (Strategic Exporter Graph)
-- claude/modules/live-exporter.md#Module Structure (Target Refactor)
-- claude/modules/live-exporter.md#What NOT to Do (Strategic Exporter)
 ---
 # Strategic exporter (live)
 

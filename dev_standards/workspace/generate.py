@@ -1,4 +1,6 @@
-"""``dev-standards generate``: compile a workspace's files, or check them for drift.
+"""``dev-standards generate``: compile a folder's files, or check them for drift.
+
+The folder is a workspace (``workspace.yaml``) or a repo (``repo-standards.yaml``).
 
 ``workspace render`` and ``workspace check`` call the same two functions.
 """
@@ -14,16 +16,16 @@ from rich.console import Console
 from dev_standards.adapters import ADAPTERS, capability_gaps
 from dev_standards.adapters.models import CapabilitySupport, Desired
 from dev_standards.logging_setup import configure_logging
+from dev_standards.standards.library import resolve_library
+from dev_standards.standards.models import StandardsError
 from dev_standards.standards.render import FAIL_BYTES, WARN_BYTES, size_status
 
-from .fragments import resolve_fragments_dir
-from .models import Workspace, WorkspaceError, load_workspace
+from .models import RepoTarget, Workspace, WorkspaceError, load_target
 from .render import apply_plan, diff_plan, plan_render
 
 logger = logging.getLogger(__name__)
 console = Console()
 
-YAML_NAME = "workspace.yaml"
 _PORTABLE_KEYS = {"type", "command", "args", "env"}
 
 
@@ -32,6 +34,14 @@ def fail(e: Exception) -> "typer.Exit":
     logger.error(str(e))
     console.print(f"[bold red]❌ {e}[/bold red]")
     return typer.Exit(1)
+
+
+def library_dir(override: Path | None = None) -> Path:
+    """The ``standards/`` folder, with a WorkspaceError if there is none."""
+    try:
+        return resolve_library(override)
+    except StandardsError as e:
+        raise WorkspaceError(str(e)) from e
 
 
 def parse_agents(value: str | None, option: str = "--agents") -> list[str] | None:
@@ -67,21 +77,22 @@ def portability_problems(mcp_json: str) -> list[str]:
     return problems
 
 
-def _report_size(ws: Workspace, agents: Sequence[str], agents_md: str) -> bool:
-    """Check the AGENTS.md byte budget; return False if it must fail the command.
+def kind(ws: Workspace | RepoTarget) -> str:
+    """``repo`` or ``workspace``, for reports and log lines."""
+    return "repo" if ws.is_repo else "workspace"
 
-    A full layout is over the limit by design, so there it only fails when agy, which
-    would cut the file off, is one of the agents.
-    """
+
+def _report_size(agents_md: str) -> bool:
+    """Check the AGENTS.md byte budget; return False if it must fail the command."""
     size, status = size_status(agents_md)
     if status == "ok":
         return True
-    must_fit = ws.standards.layout == "bootstrap" or "agy" in agents
     limit = FAIL_BYTES if status == "fail" else WARN_BYTES
-    message = f"AGENTS.md is {size:,} bytes (limit {limit:,})"
-    if status == "fail" and must_fit:
-        if ws.standards.layout != "bootstrap":
-            message += "; agy would cut it off, so set standards.layout: bootstrap"
+    message = (
+        f"AGENTS.md is {size:,} bytes (limit {limit:,}). Move hand-written text to "
+        "docs/ and link to it"
+    )
+    if status == "fail":
         logger.error(message)
         console.print(f"[bold red]❌ {message}[/bold red]")
         return False
@@ -90,7 +101,7 @@ def _report_size(ws: Workspace, agents: Sequence[str], agents_md: str) -> bool:
     return True
 
 
-def _report_gaps(ws: Workspace, agents: Sequence[str]) -> int:
+def _report_gaps(ws: Workspace | RepoTarget, agents: Sequence[str]) -> int:
     """Show required capabilities an agent lacks. Never fails the command."""
     required = {c: r.required for c, r in ws.capabilities.items()}
     gaps = capability_gaps(required, agents)
@@ -105,14 +116,15 @@ def _report_gaps(ws: Workspace, agents: Sequence[str]) -> int:
 
 
 def _compile(
-    path: Path, agents: Sequence[str] | None, fragments_dir: Path | None
-) -> tuple[Workspace, Path, list[str], dict[str, Desired]]:
+    path: Path, agents: Sequence[str] | None, standards_dir: Path | None
+) -> tuple[Workspace | RepoTarget, Path, list[str], dict[str, Desired]]:
     """Load, plan and validate; writes nothing."""
     root = path.resolve()
-    ws = load_workspace(root / YAML_NAME)
+    ws = load_target(root)
     selected = list(agents if agents is not None else ws.agents.enabled)
-    plan = plan_render(ws, root, resolve_fragments_dir(fragments_dir), selected)
-    problems = portability_problems(str(plan[".mcp.json"]))
+    plan = plan_render(ws, root, library_dir(standards_dir), selected)
+    mcp_json = plan.get(".mcp.json")
+    problems = portability_problems(str(mcp_json)) if mcp_json else []
     if problems:
         raise WorkspaceError(
             f".mcp.json is not portable across agents: {'; '.join(problems)}. "
@@ -125,12 +137,12 @@ def run_generate(
     path: Path,
     *,
     agents: Sequence[str] | None = None,
-    fragments_dir: Path | None = None,
+    standards_dir: Path | None = None,
     action: str = "generate",
 ) -> None:
     """Write every generated file that differs; exit 1 on an error or size failure."""
     try:
-        ws, root, selected, plan = _compile(path, agents, fragments_dir)
+        ws, root, selected, plan = _compile(path, agents, standards_dir)
         changed = apply_plan(root, plan)
     except WorkspaceError as e:
         raise fail(e) from e
@@ -138,7 +150,7 @@ def run_generate(
         console.print(f"  🌿 {rel}")
     gaps = _report_gaps(ws, selected)
     logger.info(
-        f"SUMMARY workspace={ws.name} action={action} agents={','.join(selected)} "
+        f"SUMMARY {kind(ws)}={ws.name} action={action} agents={','.join(selected)} "
         f"changed={len(changed)} gaps={gaps}"
     )
     console.print(
@@ -147,7 +159,7 @@ def run_generate(
         if changed
         else f"[bold green]✅ {ws.name} already up to date[/bold green]"
     )
-    if not _report_size(ws, selected, str(plan["AGENTS.md"])):
+    if not _report_size(str(plan["AGENTS.md"])):
         raise typer.Exit(1)
 
 
@@ -155,12 +167,12 @@ def run_check(
     path: Path,
     *,
     agents: Sequence[str] | None = None,
-    fragments_dir: Path | None = None,
+    standards_dir: Path | None = None,
     action: str = "check",
 ) -> None:
     """Report drift and exit 1 if there is any. Never writes."""
     try:
-        ws, root, selected, plan = _compile(path, agents, fragments_dir)
+        ws, root, selected, plan = _compile(path, agents, standards_dir)
         drift = diff_plan(root, plan)
     except WorkspaceError as e:
         raise fail(e) from e
@@ -170,10 +182,10 @@ def run_check(
         console.print(f"      {d.cause}", markup=False)
     gaps = _report_gaps(ws, selected)
     logger.info(
-        f"SUMMARY workspace={ws.name} action={action} agents={','.join(selected)} "
+        f"SUMMARY {kind(ws)}={ws.name} action={action} agents={','.join(selected)} "
         f"drift={len(drift)} gaps={gaps}"
     )
-    size_ok = _report_size(ws, selected, str(plan["AGENTS.md"]))
+    size_ok = _report_size(str(plan["AGENTS.md"]))
     if drift:
         console.print("[yellow]Run 'dev-standards generate' to fix.[/yellow]")
     if drift or not size_ok:
@@ -182,7 +194,7 @@ def run_check(
 
 
 def generate(
-    path: Path = typer.Argument(Path("."), help="Workspace folder."),
+    path: Path = typer.Argument(Path("."), help="Workspace or repo folder."),
     agents: str | None = typer.Option(
         None,
         "--agents",
@@ -191,19 +203,18 @@ def generate(
     check: bool = typer.Option(
         False, "--check", help="Report drift and its cause; write nothing."
     ),
-    fragments_dir: Path | None = typer.Option(
+    standards_dir: Path | None = typer.Option(
         None,
-        "--fragments-dir",
-        help="dev-standards claude/ dir "
-        "(default: $DEV_STANDARDS_CLAUDE_DIR or checkout).",
+        "--standards-dir",
+        help="standards/ directory (default: $DEV_STANDARDS_DIR or this checkout).",
     ),
     debug: bool = typer.Option(False, "--debug", help="Enable debug logging."),
 ) -> None:
-    """Compile workspace.yaml into AGENTS.md and the enabled agents' files."""
+    """Compile workspace.yaml or repo-standards.yaml into the generated files."""
     configure_logging(debug)
     try:
         selected = parse_agents(agents)
     except WorkspaceError as e:
         raise fail(e) from e
     run = run_check if check else run_generate
-    run(path, agents=selected, fragments_dir=fragments_dir)
+    run(path, agents=selected, standards_dir=standards_dir)

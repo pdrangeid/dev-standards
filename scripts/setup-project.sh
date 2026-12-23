@@ -18,7 +18,7 @@
 #
 # Environment:
 #   PROJECTS_DIR        Parent folder for the project (default ~/Projects)
-#   DEV_STANDARDS_RAW   Where to fetch claude/ fragments (default: GitHub develop)
+#   DEV_STANDARDS_DIR   standards/ library to use (default: this checkout's)
 #
 # Prefer `dev-standards project new --base python`, which creates the GitHub repo
 # first, runs this script, then registers the repo and adds it to a workspace.
@@ -86,6 +86,10 @@ PROJECT_NAME="${POSITIONAL_ARGS[0]}"
 PACKAGE_NAME="${POSITIONAL_ARGS[1]}"
 REPO_URL="${POSITIONAL_ARGS[2]}"
 DESCRIPTION="${POSITIONAL_ARGS[3]:-A brief description of the project.}"
+# A JSON string is also a valid YAML and TOML string, so any description is safe there.
+QUOTED_DESCRIPTION=$(python3 -c 'import json, sys; print(json.dumps(sys.argv[1], ensure_ascii=False))' "$DESCRIPTION")
+# Resolved before any cd: the script may be called by a relative path.
+CHECKOUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VENV_NAME="${PACKAGE_NAME}_env"
 
 # --- Path Configuration ------------------------------------------------------
@@ -355,110 +359,6 @@ run git -C "$PROJECT_DIR" add -f output/.gitkeep 2>/dev/null || true
 run touch "$PROJECT_DIR/requirements.txt"
 echo "✅ Directory structure created"
 
-# --- dev-standards fetch source (shared by Phase 3.5 templates and AGENTS.md) ---
-DEV_STANDARDS_RAW_MAIN="https://raw.githubusercontent.com/pdrangeid/dev-standards/main/claude"
-DEV_STANDARDS_RAW_DEV="https://raw.githubusercontent.com/pdrangeid/dev-standards/develop/claude"
-DEV_STANDARDS_RAW="${DEV_STANDARDS_RAW:-$DEV_STANDARDS_RAW_DEV}"  # default to develop branch for latest updates
-
-# --- Phase 3.5: Session Directory --------------------------------------------
-echo "--- Phase 3.5: Session Directory (.session/) ---"
- 
-SESSION_DIR="$PROJECT_DIR/.session"
-SPECS_DIR="$SESSION_DIR/specs"
-ADR_DIR="$SPECS_DIR/adr"
-ARCHIVE_DIR="$SESSION_DIR/archive"
-SESSION_TEMPLATE_URL="${DEV_STANDARDS_RAW}/session-template.md"  # same branch as AGENTS.md and ADR templates
- 
-run mkdir -p "$SESSION_DIR"
-run mkdir -p "$ADR_DIR"
-run mkdir -p "$ARCHIVE_DIR"
- 
-# Fetch the canonical session template from dev-standards
-if [ "$DRY_RUN" = false ]; then
-    if curl -fsSL "$SESSION_TEMPLATE_URL" -o "$SESSION_DIR/_template.md" 2>/dev/null; then
-        echo "  ✅ Fetched _template.md from dev-standards"
-    else
-        echo "  ⚠️  Could not fetch _template.md — writing minimal local stub"
-        cat > "$SESSION_DIR/_template.md" << 'SESSIONSTUB'
----
-schema_version: 1
-id: YYYY-MM-DD-topic            # must equal the filename stem
-title: One-line title
-status: draft                   # draft | active | blocked | complete | superseded | abandoned
-status_reason: null             # required when blocked or abandoned
-created: YYYY-MM-DD             # must equal the id's date prefix
-repos:
-  - {name: repo-name, role: primary}
-branch: develop
-links: {depends_on: [], supersedes: [], split_from: null, references: []}
----
-# <title>
-<!-- Minimal fallback; the canonical template is claude/session-template.md in dev-standards. -->
-
-## Goal
-One paragraph — what should exist at the end of this session.
-
-## Context & Constraints
-Out-of-scope items and reference files. Refer to locked decisions by ledger ID (e.g. D1).
-
-## Relevant Specs / Schemas / Examples
-[Paste schemas, data shapes, code samples here]
-
-## Instructions
-1. Read `AGENTS.md` first.
-2. [Your actual instructions here]
-
-## Ledger
-
-```yaml session-ledger
-runs: []
-outcome: null
-decisions: []
-questions: []
-findings: []
-checks: []
-debt: []
-blockers: []
-produced: []
-```
-SESSIONSTUB
-    fi
- 
-    # ADR template + index — fetched from dev-standards (develop, same as AGENTS.md)
-    if curl -fsSL "${DEV_STANDARDS_RAW}/adr-template.md" -o "$ADR_DIR/_template.md" 2>/dev/null; then
-        echo "  ✅ Fetched specs/adr/_template.md from dev-standards"
-    else
-        rm -f "$ADR_DIR/_template.md"
-        echo "  ⚠️  Could not fetch ${DEV_STANDARDS_RAW}/adr-template.md — copy it into $ADR_DIR/_template.md manually"
-    fi
-
-    if curl -fsSL "${DEV_STANDARDS_RAW}/adr-index-template.md" -o "$ADR_DIR/index.md" 2>/dev/null; then
-        echo "  ✅ Fetched specs/adr/index.md from dev-standards"
-    else
-        echo "  ⚠️  Could not fetch adr-index-template.md — writing minimal local index"
-        cat > "$ADR_DIR/index.md" << 'ADRINDEXSTUB'
-# Architecture Decision Records — Index
-
-| # | Title | Status | Date |
-|---|---|---|---|
-ADRINDEXSTUB
-    fi
-
-    # archive/ is created on demand by the Review Log rotation rule; keep the dir tracked
-    touch "$ARCHIVE_DIR/.gitkeep"
-
-    echo "✅ .session/ directory created"
-    echo "   • .session/_template.md          — copy this to start a new session"
-    echo "   • .session/specs/adr/            — numbered ADRs (template + index) for durable decisions"
-    echo "   • .session/archive/              — Review Log entries rotated out of AGENTS.md"
-else
-    echo "  [DRY-RUN] Would create: $SESSION_DIR/_template.md"
-    echo "  [DRY-RUN] Would create: $ADR_DIR/_template.md"
-    echo "  [DRY-RUN] Would create: $ADR_DIR/index.md"
-    echo "  [DRY-RUN] Would create: $ARCHIVE_DIR/.gitkeep"
-fi
-echo ""
-
 # requirements-dev.txt
 write_file "$PROJECT_DIR/requirements-dev.txt" << 'REQDEV'
 # Developer requirements — managed via pyproject.toml [project.optional-dependencies]
@@ -474,7 +374,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "${PROJECT_NAME}"
 version = "0.1.0"
-description = "${DESCRIPTION}"
+description = ${QUOTED_DESCRIPTION}
 readme = "README.md"
 requires-python = ">=3.11"
 # license = { text = "MIT" }
@@ -728,71 +628,26 @@ activate_env.ps1
 GITIGNORE
 echo "✅ .gitignore created"
 
-# AGENTS.md — fetch base + modules from dev-standards, append Project-Specific stub
-echo "Generating AGENTS.md..."
-AGENTS_MD="$PROJECT_DIR/AGENTS.md"
-CLAUDE_MD="$PROJECT_DIR/CLAUDE.md"
-FETCH_FAILED=false
+# repo-standards.yaml — AGENTS.md, docs/standards/ and .session/ are generated from it
+echo "Generating agent standards..."
+write_file "$PROJECT_DIR/repo-standards.yaml" << REPOSTANDARDS
+# repo-standards.yaml — which dev-standards this repo gets. After editing it run:
+#   dev-standards generate   (--check reports drift, writes nothing)
+name: ${PROJECT_NAME}
+description: ${QUOTED_DESCRIPTION}
+standards:
+  base: python
+  modules: [${MODULES_STRING}]
+agents:
+  enabled: [claude]
+REPOSTANDARDS
 
 if [ "$DRY_RUN" = false ]; then
-    # Header block — encodes which modules were selected so refresh-dev-standards.sh knows
-    cat > "$AGENTS_MD" << AGENTSHEADER
-<!-- AUTO-GENERATED: base + modules[${MODULES_STRING}] -->
-<!-- Do not edit above ## Project-Specific — run refresh-dev-standards.sh to update -->
-<!-- dev-standards: https://github.com/pdrangeid/dev-standards -->
-
-AGENTSHEADER
-
-    # Fetch base.md
-    if curl -fsSL "${DEV_STANDARDS_RAW}/base.md" >> "$AGENTS_MD" 2>/dev/null; then
-        echo "  ✅ Fetched base.md"
-    else
-        echo "  ⚠️  Could not fetch base.md from dev-standards (repo may not have it yet)"
-        FETCH_FAILED=true
-    fi
-
-    # Fetch each selected module
-    for module in "${SELECTED_MODULES[@]}"; do
-        if curl -fsSL "${DEV_STANDARDS_RAW}/modules/${module}.md" >> "$AGENTS_MD" 2>/dev/null; then
-            echo "  ✅ Fetched module: ${module}.md"
-        else
-            echo "  ⚠️  Could not fetch module: ${module}.md (may not exist yet in dev-standards)"
-        fi
-    done
-
-    # Project-Specific stub — always appended last, never overwritten by refresh
-    cat >> "$AGENTS_MD" << PROJECTSTUB
-
----
-
-## Project-Specific
-
-> This section is maintained by Claude during coding sessions.
-> Run \`refresh-dev-standards.sh\` to update the auto-generated sections above
-> without touching anything below this line.
-
-### Overview
-_To be filled in during first Claude Code session._
-
-### Key Patterns
-_Document project-specific conventions, quirks, and decisions here._
-
-### Known Issues / Tech Debt
-_Track known bugs and deferred work here._
-PROJECTSTUB
-
-    if [ "$FETCH_FAILED" = true ]; then
-        echo "  ℹ️  AGENTS.md created with stub content — populate dev-standards repo to enable full fetch."
-    else
-        echo "✅ AGENTS.md generated (base + ${#SELECTED_MODULES[@]} module(s) + Project-Specific stub)"
-    fi
-
-    # CLAUDE.md bridge stub — imports AGENTS.md, leaves room for Claude-specific additions
-    printf '@AGENTS.md\n\n## Claude Code\n' > "$CLAUDE_MD"
-    echo "✅ CLAUDE.md stub created"
+    # A failure stops the scaffold here (set -e), before anything is committed.
+    uv run --quiet --project "$CHECKOUT_DIR" dev-standards generate "$PROJECT_DIR"
+    echo "✅ AGENTS.md, CLAUDE.md, docs/standards/ and .session/ generated"
 else
-    echo "  [DRY-RUN] Would generate AGENTS.md with modules: [${MODULES_STRING}]"
-    echo "  [DRY-RUN] Would generate CLAUDE.md stub"
+    echo "  [DRY-RUN] Would run: dev-standards generate $PROJECT_DIR (modules: [${MODULES_STRING}])"
 fi
 echo ""
 
