@@ -1,25 +1,43 @@
-"""refresh-dev-standards.sh: AGENTS.md refresh plus the .session/ scaffold sync.
+"""refresh-dev-standards.sh (legacy layout): refresh plus the .session/ scaffold sync.
 
-Runs the real script against a temp project, fetching from this checkout's
-claude/ via a file:// DEV_STANDARDS_RAW.
+Runs the real script against a temp project, fetching stand-in fragments through a
+file:// DEV_STANDARDS_RAW. The real ones are frozen at the legacy-claude-v1 tag.
 """
 
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).parent.parent
 SCRIPT = ROOT / "scripts" / "refresh-dev-standards.sh"
-CLAUDE = ROOT / "claude"
+CLAUDE = Path(tempfile.mkdtemp(prefix="legacy-fragments-"))
+FRAGMENTS = {
+    "base.md": "# Claude Standards: Base Python Conventions\n",
+    "base-ops.md": "# Claude Standards: Base Ops Conventions\n",
+    "modules/infra-ops.md": "# Claude Module: Infrastructure Operations\n",
+    "session-template.md": "---\n---\n```yaml session-ledger\n```\n",
+    "adr-template.md": "# ADR-NNNN\n",
+    "adr-index-template.md": "# Index\n",
+}
 PROJECT_SPECIFIC = "## Project-Specific\n\nKeep me byte-for-byte.\n"
 HEADER = "<!-- AUTO-GENERATED: base + modules[] -->\n"
 
 pytestmark = pytest.mark.skipif(
     not (shutil.which("bash") and shutil.which("curl")), reason="needs bash + curl"
 )
+
+
+@pytest.fixture(scope="module", autouse=True)
+def legacy_fragments():
+    for rel, text in FRAGMENTS.items():
+        (CLAUDE / rel).parent.mkdir(parents=True, exist_ok=True)
+        (CLAUDE / rel).write_text(text)
+    yield
+    shutil.rmtree(CLAUDE)
 
 
 def run(project: Path, *args: str, raw: str | None = None):
@@ -237,3 +255,17 @@ def test_unknown_base_fails_fetch_and_writes_nothing(tmp_path):
     assert result.returncode == 1
     assert "Failed to fetch base-nope.md" in result.stdout
     assert snapshot(tmp_path) == before
+
+
+def test_default_source_is_the_frozen_tag():
+    text = SCRIPT.read_text()
+    assert 'LEGACY_TAG="legacy-claude-v1"' in text
+    assert "/develop/claude" not in text
+
+
+def test_compact_repo_is_refused(project):
+    (project / "repo-standards.yaml").write_text("name: x\n")
+    before = snapshot(project)
+    result = run(project)
+    assert result.returncode == 1 and "dev-standards generate" in result.stdout
+    assert snapshot(project) == before

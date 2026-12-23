@@ -50,7 +50,7 @@ def text_lines(report: EnvironmentReport) -> list[tuple[CheckStatus | None, str]
     """The readable report. Standards that pass are folded into one line."""
     lines: list[tuple[CheckStatus | None, str]] = [
         (None, "DEV-STANDARDS ENVIRONMENT REPORT"),
-        (None, f"Workspace: {report.workspace}"),
+        (None, f"{report.kind.capitalize()}: {report.workspace}"),
         (None, f"Agent: {report.agent} {report.runtime_version or ''}".rstrip()),
         (None, f"Declared: {'Enabled' if report.declared else 'Not enabled'}"),
         (None, ""),
@@ -107,7 +107,7 @@ def write_report(path: Path, text: str) -> None:
 
 
 def validate(
-    path: Path = typer.Argument(Path("."), help="Workspace folder."),
+    path: Path = typer.Argument(Path("."), help="Workspace or repo folder."),
     agent: str | None = typer.Option(
         None,
         "--agent",
@@ -126,7 +126,7 @@ def validate(
     ),
     debug: bool = typer.Option(False, "--debug", help="Enable debug logging."),
 ) -> None:
-    """Check that this workspace is set up for the agent using it."""
+    """Check that this folder is set up for the agent using it."""
     configure_logging(debug)
     try:
         ws, root = load(path)
@@ -154,8 +154,8 @@ def validate(
             _print_text(entry)
         counts = " ".join(f"{s.value.lower()}={entry.count(s)}" for s in CheckStatus)
         logger.info(
-            f"SUMMARY workspace={entry.workspace} action=validate agent={entry.agent} "
-            f"{counts} overall={entry.overall.name}"
+            f"SUMMARY {entry.kind}={entry.workspace} action=validate "
+            f"agent={entry.agent} {counts} overall={entry.overall.name}"
         )
     code = exit_code(report, strict=strict, fail_on_unknown=fail_on_unknown)
     if code:

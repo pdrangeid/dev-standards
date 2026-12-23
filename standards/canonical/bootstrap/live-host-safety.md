@@ -8,12 +8,6 @@ section: principles
 module: infra-ops
 order: 50
 summary: The limits on changing real machines and networks.
-sources:
-  - claude/modules/infra-ops.md#Change Safety
-  - claude/modules/infra-ops.md#Backups
-  - claude/modules/infra-ops.md#Lockout Prevention
-  - claude/modules/infra-ops.md#Privilege (sudo)
-  - claude/modules/infra-ops.md#Verification
 ---
 - Read-only inspection runs freely. Before any command that changes a live host, say what
   it changes and how to undo it, and wait for a yes.

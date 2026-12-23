@@ -4,7 +4,6 @@ import shutil
 from pathlib import Path
 
 import pytest
-import yaml
 from pydantic import ValidationError
 from typer.testing import CliRunner
 
@@ -77,7 +76,7 @@ def test_valid_bootstrap():
         (DETAILED, {"summary": "two\nlines"}),
         (DETAILED, {"section": "principles"}),
         (DETAILED, {"base": "python", "module": "neo4j"}),
-        (DETAILED, {"sources": ["no-heading.md"]}),
+        (DETAILED, {"sources": ["claude/x.md#Y"]}),  # retired key
         (BOOTSTRAP, {"section": None}),
         (BOOTSTRAP, {"read_when": "Doing X"}),
         (BOOTSTRAP, {"classification": "optional"}),
@@ -97,9 +96,8 @@ def test_committed_library_is_valid():
 
 @pytest.fixture
 def repo(tmp_path):
-    """A scratch copy of standards/ and the legacy claude/ fragments."""
-    for name in ("standards", "claude"):
-        shutil.copytree(ROOT.parent / name, tmp_path / name)
+    """A scratch copy of standards/."""
+    shutil.copytree(ROOT, tmp_path / "standards")
     return tmp_path
 
 
@@ -131,25 +129,6 @@ def test_duplicate_id(repo):
     detailed = repo / "standards/canonical/detailed"
     shutil.copy(detailed / "llm.md", detailed / "llm2.md")
     assert any("duplicate id" in p for p in lint_library(repo / "standards"))
-
-
-def test_new_legacy_section_must_be_ported_and_locked(repo):
-    fragment = repo / "claude/base-src/common.md"
-    _append(fragment, "\n## Brand New Rule\n\n- x\n")
-    problems = "\n".join(lint_library(repo / "standards"))
-    assert "common.md#Brand New Rule: no canonical standard covers it" in problems
-    assert "common.md: changed since it was ported" in problems
-
-    args = ["standards", "lock", "--standards-dir", str(repo / "standards")]
-    assert runner.invoke(app, args).exit_code == 0
-    problems = "\n".join(lint_library(repo / "standards"))
-    assert "changed since" not in problems and "Brand New Rule" in problems
-
-
-def test_dead_source_is_reported(repo):
-    path = repo / "standards/canonical/detailed/llm.md"
-    path.write_text(path.read_text().replace("#Chunking Discipline", "#Gone", 1))
-    assert any("does not exist" in p for p in lint_library(repo / "standards"))
 
 
 @pytest.mark.parametrize(
@@ -269,8 +248,3 @@ def test_size_command(tmp_path):
     assert result.exit_code == 0 and "⚠️" in result.output
     assert runner.invoke(app, ["standards", "size", str(fail)]).exit_code == 1
     assert runner.invoke(app, ["standards", "size", str(tmp_path)]).exit_code == 1
-
-
-def test_lock_file_is_plain_yaml():
-    lock = yaml.safe_load((ROOT / "legacy.lock.yaml").read_text())
-    assert "claude/base-src/common.md" in lock

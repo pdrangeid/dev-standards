@@ -10,8 +10,6 @@ base: python
 order: 30
 summary: Logger naming and what each level is for.
 read_when: Adding log output to Python code
-sources:
-- claude/base-src/python.md#Logging
 ---
 # Python logging
 

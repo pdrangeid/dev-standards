@@ -10,15 +10,6 @@ module: manifest-analyzer
 order: 160
 summary: Manifest-first extraction, URIs, confidence tracking and unresolved assets.
 read_when: Changing a manifest-based analyzer or its exporters
-sources:
-- claude/modules/manifest-analyzer.md#Manifest-First Philosophy
-- claude/modules/manifest-analyzer.md#URI Convention
-- claude/modules/manifest-analyzer.md#Confidence & Origin Tracking
-- claude/modules/manifest-analyzer.md#UnresolvedAsset Pattern
-- claude/modules/manifest-analyzer.md#Data Models (Pydantic)
-- claude/modules/manifest-analyzer.md#TypeMapper Convention
-- claude/modules/manifest-analyzer.md#DataSampler Convention (3:5 Ratio)
-- claude/modules/manifest-analyzer.md#What NOT to Do (Manifest Analyzer)
 ---
 # Manifest analyzer
 

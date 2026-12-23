@@ -7,6 +7,7 @@ JSON without a schema change.
 
 from collections.abc import Iterable
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, Field, computed_field, field_validator
 
@@ -50,9 +51,10 @@ def rollup(statuses: Iterable[CheckStatus]) -> ConformanceLevel:
 
 
 class EnvironmentReport(BaseModel):
-    """Every check of one workspace for one agent."""
+    """Every check of one workspace or single repo for one agent."""
 
-    workspace: str
+    workspace: str  # the name of the validated folder, also for a single repo
+    kind: Literal["workspace", "repo"] = "workspace"
     repositories: list[str] = Field(default_factory=list)
     agent: str
     adapter_version: str  # the runtime version the adapter was checked against

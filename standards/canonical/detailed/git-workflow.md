@@ -9,9 +9,6 @@ load_mode: on-demand
 order: 90
 summary: Branch roles, promotion gates, merge style and tagging.
 read_when: Branching, merging, tagging or pushing
-sources:
-- claude/base-src/common.md#Working Conventions (Claude Collaboration)
-- claude/base-src/common.md#What NOT to Do (Base Rules)
 ---
 # Git workflow and base prohibitions
 

@@ -10,10 +10,6 @@ base: python
 order: 10
 summary: Python version, formatter, linter, test layout, uv usage and dependency pinning.
 read_when: Writing or changing Python code, dependencies or pyproject.toml
-sources:
-- claude/base-src/python.md#Language & Runtime
-- claude/base-src/python.md#Package Management
-- claude/base-src/python.md#Dependencies (Core Stack)
 ---
 # Python language, packaging and dependencies
 

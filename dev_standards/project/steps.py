@@ -28,10 +28,13 @@ from dev_standards.registry.models import (
     registry_filename,
 )
 from dev_standards.session_schema.lint import Severity, validate_session
-from dev_standards.workspace.cli import YAML_NAME, create_workspace
+from dev_standards.workspace.cli import create_workspace
 from dev_standards.workspace.models import (
+    REPO_YAML_NAME,
+    YAML_NAME,
     Workspace,
     WorkspaceError,
+    load_target,
     load_workspace,
 )
 from dev_standards.workspace.render import apply_plan, diff_plan, plan_render
@@ -80,7 +83,7 @@ class Options:
     purpose: str
     repos_root: Path
     hub: Path
-    fragments: Path  # dev-standards claude/ dir
+    library: Path  # dev-standards standards/ dir
     scripts_dir: Path  # dev-standards scripts/ dir
     workspace: Path | None = None  # existing workspace
     new_workspace: Path | None = None
@@ -305,11 +308,6 @@ def step_scaffold(r: Runner) -> StepResult:
     return _scaffold_ops(r, root)
 
 
-def _raw_env(o: Options) -> dict[str, str]:
-    """Fetch standards from this checkout, the same files workspaces render from."""
-    return {"DEV_STANDARDS_RAW": f"file://{o.fragments}"}
-
-
 def _ensure_origin(r: Runner, root: Path) -> None:
     current = r.run(
         ["git", "-C", str(root), "remote", "get-url", "origin"], check=False
@@ -326,7 +324,11 @@ def _scaffold_python(r: Runner, root: Path) -> StepResult:
     argv = ["bash", str(script), o.name, package, url, o.purpose]
     if o.modules:
         argv += ["--modules", ",".join(o.modules)]
-    env = {**_raw_env(o), "PROJECTS_DIR": str(o.repos_root), "GIT_TERMINAL_PROMPT": "0"}
+    env = {
+        "DEV_STANDARDS_DIR": str(o.library),
+        "PROJECTS_DIR": str(o.repos_root),
+        "GIT_TERMINAL_PROMPT": "0",
+    }
     if o.dry_run:
         return StepResult(
             "scaffold",
@@ -346,24 +348,40 @@ def _scaffold_python(r: Runner, root: Path) -> StepResult:
     return StepResult("scaffold", Status.done, f"python scaffold at {root}")
 
 
+def repo_standards_yaml(name: str, purpose: str, base: str, modules: list[str]) -> str:
+    """``repo-standards.yaml`` for a new repo."""
+    return (
+        "# repo-standards.yaml — which dev-standards this repo gets. After an edit:\n"
+        "#   dev-standards generate   (--check reports drift, writes nothing)\n"
+        + _dump_block(
+            {
+                "name": name,
+                "description": purpose,
+                "standards": {"base": base, "modules": list(modules)},
+                "agents": {"enabled": ["claude"]},
+            }
+        )
+    )
+
+
 def _scaffold_ops(r: Runner, root: Path) -> StepResult:
     o = r.opts
     files = {
-        "AGENTS.md": ops_scaffold.agents_stub(o.name, o.purpose, o.modules),
-        "CLAUDE.md": ops_scaffold.CLAUDE_MD,
+        REPO_YAML_NAME: repo_standards_yaml(o.name, o.purpose, o.base, o.modules),
+        "AGENTS.md": ops_scaffold.AGENTS_MD,
+        "docs/STATUS.md": ops_scaffold.status(o.name),
         "README.md": ops_scaffold.readme(o.name, o.purpose),
         "ARCHITECTURE.md": ops_scaffold.architecture(o.name, o.purpose),
         ".gitignore": ops_scaffold.GITIGNORE,
         ".env.example": ops_scaffold.ENV_EXAMPLE,
     }
-    refresh = o.scripts_dir / "refresh-dev-standards.sh"
     if o.dry_run:
         actions = [
             f"git init -b main {root}",
             f"write {', '.join(files)}",
             f"mkdir {', '.join(ops_scaffold.TRACKED_DIRS + ops_scaffold.IGNORED_DIRS)}",
-            f"DEV_STANDARDS_RAW=file://{o.fragments} {refresh.name} "
-            f"(base:ops + modules[{','.join(o.modules)}], seeds .session/)",
+            f"dev-standards generate {root} "
+            f"(ops base, modules [{','.join(o.modules)}], seeds .session/)",
             "commit on main, create and check out develop",
         ]
         if o.github:
@@ -375,22 +393,18 @@ def _scaffold_ops(r: Runner, root: Path) -> StepResult:
     root.mkdir(parents=True, exist_ok=True)
     r.git(root, "init", "-b", "main")
     for rel, text in files.items():
+        (root / rel).parent.mkdir(exist_ok=True)
         (root / rel).write_text(text)
     for d in ops_scaffold.TRACKED_DIRS:
         (root / d).mkdir(exist_ok=True)
         (root / d / ".gitkeep").touch()
     for d in ops_scaffold.IGNORED_DIRS:
         (root / d).mkdir(exist_ok=True)
-    r.run(
-        ["bash", str(refresh), "--agents-md", str(root / "AGENTS.md")],
-        cwd=root,
-        env=_raw_env(o),
-    )
-    agents = (root / "AGENTS.md").read_text()
-    if "# Claude Standards: Base Ops" not in agents or not re.search(
-        r"^## Project-Specific$", agents, re.M
-    ):
-        raise ProjectError("refresh-dev-standards.sh did not render the ops base")
+    try:
+        target = load_target(root)
+        apply_plan(root, plan_render(target, root, o.library))
+    except WorkspaceError as e:
+        raise ProjectError(str(e)) from e
     r.git(root, "add", "-A")
     r.git(root, "commit", "-m", f"chore: scaffold {o.name} (ops base) with project new")
     r.git(root, "checkout", "-b", "develop")
@@ -544,9 +558,9 @@ def step_workspace(r: Runner) -> StepResult:
 
 def _render_and_check(r: Runner, root: Path) -> list[str]:
     ws = load_workspace(root / YAML_NAME)
-    plan = plan_render(ws, root, r.opts.fragments)
+    plan = plan_render(ws, root, r.opts.library)
     changed = apply_plan(root, plan)
-    drift = diff_plan(root, plan_render(ws, root, r.opts.fragments))
+    drift = diff_plan(root, plan_render(ws, root, r.opts.library))
     if drift:
         raise ProjectError(
             f"workspace check found drift after render: {[d.path for d in drift]}"
@@ -619,7 +633,7 @@ def _workspace_new(r: Runner) -> StepResult:
             "workspace", Status.would_do, f"new workspace {root}", actions
         )
     try:
-        create_workspace(root, text, o.fragments)
+        create_workspace(root, text, o.library)
     except WorkspaceError as e:
         raise ProjectError(str(e)) from e
     detail = f"created {root}"

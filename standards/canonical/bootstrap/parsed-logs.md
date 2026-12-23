@@ -8,8 +8,6 @@ section: principles
 base: python
 order: 30
 summary: Job logs are a machine-read contract between tools.
-sources:
-  - claude/base-src/python.md#Logging Contract (Inter-Tool)
 ---
 - Logs of scheduled jobs are parsed by other tools. Before changing a logger name, log
   format, level or summary line, read the logging contract (section 4).

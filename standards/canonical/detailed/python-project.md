@@ -10,11 +10,6 @@ base: python
 order: 50
 summary: Repository layout, config.py and .env rules, error handling and required docs.
 read_when: Creating modules, reading configuration, handling errors or writing project docs
-sources:
-- claude/base-src/python.md#Error Handling
-- claude/base-src/python.md#File & Directory Structure
-- claude/base-src/python.md#Configuration Conventions
-- claude/base-src/python.md#Documentation Standards
 ---
 # Python project structure, configuration and errors
 

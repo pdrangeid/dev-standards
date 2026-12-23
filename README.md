@@ -1,38 +1,27 @@
 # dev-standards
 
-Centralized Python project scaffolding and Claude Code collaboration standards
-for the graph analytics ecosystem. Provides:
+Coding-agent standards for the graph analytics ecosystem, and the tools that put them into
+repos and workspaces. Provides:
 
 - **`dev-standards project new`** — one command from nothing to a pushed, registered repo in a workspace with a first session file (Python or ops base)
 - **`setup-project.sh`** — scaffold a new Python project (repo, venv, structure, `AGENTS.md`)
-- **`refresh-dev-standards.sh`** — pull updated standards into an existing project's `AGENTS.md` (and self-migrate legacy `claude.md` projects on first run)
-- **`claude/`** — modular `AGENTS.md` content (base + project-type modules)
-- **`standards/`** — the same rules as agent-neutral canonical standards, behind the compact bootstrap `AGENTS.md`
+- **`dev-standards generate`** — compile the standards into a repo or a workspace, or check it for drift
+- **`dev-standards migrate`** — move a repo from the old inline `AGENTS.md` to the compact layout
+- **`dev-standards validate`** — check that a repo or workspace is set up for the agent using it
+- **`standards/`** — the rules themselves, agent-neutral, one file per topic
+- **`refresh-dev-standards.sh`** — legacy: refresh a repo that has not been migrated yet
 - **`project-templates/`** — reusable config and architecture stubs
 
 ---
 
 ## Recommended Setup (One-Time)
 
-Clone this repo locally so you always have the scripts at hand:
+Clone this repo and install its commands once per machine. The install is editable, so
+`git pull` is all an update takes:
 
 ```sh
-git clone --depth 1 https://github.com/pdrangeid/dev-standards.git ~/dev-standards
-chmod +x ~/dev-standards/scripts/setup-project.sh
-chmod +x ~/dev-standards/scripts/refresh-dev-standards.sh
-```
-
-Add aliases to `~/.bashrc` (or `~/.zshrc`) so the scripts auto-update before every run:
-
-```sh
-alias scaffold="git -C ~/dev-standards pull --quiet && ~/dev-standards/scripts/setup-project.sh"
-alias refresh-standards="git -C ~/dev-standards pull --quiet && ~/dev-standards/scripts/refresh-dev-standards.sh"
-```
-
-Then reload:
-
-```sh
-source ~/.bashrc
+git clone https://github.com/pdrangeid/dev-standards.git ~/develop/dev-standards
+uv tool install --editable ~/develop/dev-standards
 ```
 
 ---
@@ -69,7 +58,7 @@ no-op.
 | Step | Skipped when | Otherwise |
 |---|---|---|
 | github | `gh repo view OWNER/NAME` succeeds | `gh repo create OWNER/NAME --private` (empty; `--public` to opt out) |
-| scaffold | `<repos_root>/NAME` has `.git` and `AGENTS.md` | **ops**: native scaffold (base-ops layout, `AGENTS.md` rendered by `refresh-dev-standards.sh` from this checkout, README / ARCHITECTURE stubs, `.gitignore`, `.env.example`), commit on `main`, `develop` created, both pushed. **python**: `setup-project.sh` with `PROJECTS_DIR=<repos_root>` |
+| scaffold | `<repos_root>/NAME` has `.git` and `AGENTS.md` | **ops**: native scaffold (`repo-standards.yaml`, then the same code as `generate`; README / ARCHITECTURE stubs, `.gitignore`, `.env.example`), commit on `main`, `develop` created, both pushed. **python**: `setup-project.sh` with `PROJECTS_DIR=<repos_root>` |
 | registry | the hub link exists and the file is valid | write `<name>_registry.yaml` from `--purpose` (`--generate-registry` uses the LLM), commit and push on `develop`, link it into the hub, rebuild the rollup |
 | workspace | the repo is already in `workspace.yaml` | **existing**: insert `- name: NAME` under `repos:` keeping every comment, render, check, commit. **new**: write `workspace.yaml`, `workspace new`, copy `.env` only with `--env-from` |
 | session | `.session/*-<topic>.md` exists in the workspace | copy the workspace's `_template.md` to `<today>-NAME-kickoff.md` (`--session-topic` to change), fill the frontmatter (workspace primary, repo secondary, `draft`), `session-lint`, commit |
@@ -105,25 +94,25 @@ The last stderr line is a plain summary for log readers:
 ## Scaffolding a New Project
 
 ```sh
-scaffold <project-name> <package_name> <repo_url> ["Description"] [--modules <list>] [--feature <branch>] [--dry-run]
+scripts/setup-project.sh <project-name> <package_name> <repo_url> ["Description"] [--modules <list>] [--feature <branch>] [--dry-run]
 ```
 
 **Example — interactive module selection:**
 ```sh
-scaffold datasource-graph-analyzer datasource_graph_analyzer \
+scripts/setup-project.sh datasource-graph-analyzer datasource_graph_analyzer \
     https://github.com/pdrangeid/datasource-graph-analyzer.git \
     "Analyze and export data warehouse metadata as a property graph."
 ```
 
 **Example — non-interactive with modules pre-selected:**
 ```sh
-scaffold my-project my_project https://github.com/pdrangeid/my-project.git \
+scripts/setup-project.sh my-project my_project https://github.com/pdrangeid/my-project.git \
     "Description here." --modules neo4j,manifest-analyzer
 ```
 
 **Example — scaffold + create a feature branch:**
 ```sh
-scaffold my-project my_project https://github.com/pdrangeid/my-project.git \
+scripts/setup-project.sh my-project my_project https://github.com/pdrangeid/my-project.git \
     --modules neo4j --feature schema-mapper
 ```
 
@@ -140,8 +129,9 @@ When prompted (or via `--modules`), select which standards modules apply to your
 | `llm` | Two-pass LLM pipeline design, chunking discipline, config conventions for LLM calls |
 | `infra-ops` | Live hosts and networks: ask-before-change, sudo limits, lockout prevention, backups, DNS / Pi-hole, verification (use with the `ops` base) |
 
-Each selected module is fetched from this repo and composed into the project's `AGENTS.md`
-alongside a base (see [Bases](#bases-python-and-ops)).
+The script writes the selection to the project's `repo-standards.yaml` and runs
+`dev-standards generate` (see [Standards in a Repo](#standards-in-a-repo)). It uses the checkout
+it is part of, so it cannot be downloaded and run on its own.
 
 ### What Gets Created
 
@@ -157,12 +147,18 @@ environment (`project new` sets it to the workspace's `repos_root`). The venv go
 ├── .gitignore
 ├── .env.example
 ├── activate_env.sh          # Source to activate the uv venv
-├── AGENTS.md                # Auto-generated: base + your selected modules + Project-Specific stub
-├── CLAUDE.md                # Bridge stub — `@AGENTS.md` import + Claude Code section
+├── repo-standards.yaml      # Which base, modules and agents this repo uses
+├── AGENTS.md                # Generated standards + your Project-Specific section
+├── CLAUDE.md                # Bridge — `@AGENTS.md` import
+├── .dev-standards-manifest.json
+├── .claude/settings.json    # Pre-approves `dev-standards validate`
+├── .session/                # Session template, ADR scaffold, Review Log archive
 ├── config/
 │   └── config.yaml
 ├── docs/
-│   └── usage_instructions.md
+│   ├── usage_instructions.md
+│   ├── STATUS.md            # Next Steps and Technical Debt
+│   └── standards/           # Generated: detailed standards, read on demand
 ├── <package_name>/
 │   ├── __init__.py
 │   └── main.py              # typer app + rich console + --debug flag
@@ -177,77 +173,64 @@ dependencies are installed in editable mode.
 
 ---
 
-## Refreshing Standards in an Existing Project
+## Standards in a Repo
 
-After standards in this repo are updated, sync any project's `AGENTS.md`:
+A repo says what it needs in `repo-standards.yaml` at its root:
 
-```sh
-cd ~/Projects/my-project
-refresh-standards
+```yaml
+name: my-repo
+description: One line for the top of AGENTS.md.
+standards:
+  base: python          # python (default) | ops — shell scripts, host / network config, runbooks
+  modules: [neo4j]
+agents:
+  enabled: [claude]     # default; also agy, copilot
 ```
 
-Or for a project in a non-standard location:
-
 ```sh
-refresh-standards --agents-md /path/to/AGENTS.md
+dev-standards generate            # after editing it, or after a dev-standards update
+dev-standards generate --check    # report drift and its cause, write nothing; exit 1 on drift
+dev-standards validate            # is this repo set up for the agent I am using?
 ```
 
-`refresh-dev-standards.sh` reads the `<!-- AUTO-GENERATED: base + modules[...] -->` header
-written by `setup-project.sh`, re-fetches that base and those exact modules, and replaces
-everything above `## Project-Specific` — leaving your project-specific notes untouched.
-
-### Bases: Python and ops
-
-Every `AGENTS.md` starts with one base. The header's first token picks it:
-
-| Header | Base file | For |
+| File | Content | Yours to edit? |
 |---|---|---|
-| `<!-- AUTO-GENERATED: base + modules[...] -->` | `claude/base.md` | Python projects (the default; every existing header) |
-| `<!-- AUTO-GENERATED: base:ops + modules[...] -->` | `claude/base-ops.md` | Ops repos: shell scripts, host / network config, runbooks |
+| `AGENTS.md` | Compact rules every session loads, pointers to the rest, then `## Project-Specific` | Only outside the `<!-- BEGIN/END GENERATED: name -->` regions |
+| `docs/standards/*.md` | Detailed standards for the base and modules, read on demand | No; removed when no longer selected |
+| `docs/STATUS.md` | Next Steps and Technical Debt | Yes; created if missing |
+| `.session/archive/review-log-<year>.md` | Review Log, appended directly | Yes |
+| `CLAUDE.md` | The `@AGENTS.md` import | Yes; only that line is ensured |
+| `.claude/settings.json` | Your settings, plus the approval for `dev-standards validate` | Yes; merged |
+| `.session/_template.md`, `.session/specs/adr/_template.md` | Canonical copies | No |
+| `.dev-standards-manifest.json` | Managed files and source hashes; commit it | No |
 
-Both bases share the same docs-currency, git-workflow and session-management sections. Only
-the language, tooling, layout and config sections differ. To move an existing repo to
-the ops base, edit its header's first line (for example to
-`<!-- AUTO-GENERATED: base:ops + modules[infra-ops] -->`) and run the refresh. A header
-naming an unknown base fails the fetch and writes nothing. `setup-project.sh` only scaffolds
-Python projects, so a new ops repo starts from a hand-written `AGENTS.md` with that header
-and a `## Project-Specific` heading.
+`AGENTS.md` has a size budget, because Antigravity cuts a rule file off at 24,000 bytes: above
+18,000 `generate` warns, at 24,000 it exits 1. Move long hand-written notes to `docs/` and link
+to them. This is the same engine and the same rules that workspaces use; a repo just gets no MCP
+config, repo map, launcher or `.code-workspace`, and its own `.mcp.json` is never touched.
 
-The base files are **built**: edit `claude/base-src/` (`python.md`, `ops.md`, and the shared
-`common.md`), then run `uv run dev-standards bases build` and commit the sources and the
-built files together. `tests/test_bases.py` fails if a built file is stale, and
-`dev-standards bases check` does the same check outside pytest.
+### Migrating a repo from the old layout
 
-It also brings the project's `.session/` scaffold up to date (next to `AGENTS.md`):
-
-| Path | On refresh |
-|---|---|
-| `.session/_template.md` | Replaced if it differs from `claude/session-template.md` (canonical — don't edit it) |
-| `.session/specs/adr/_template.md` | Replaced if it differs from `claude/adr-template.md` |
-| `.session/specs/adr/index.md` | Created only if missing — it holds the project's ADR rows |
-| `.session/archive/.gitkeep` | Created only if `archive/` is missing |
-| `.session/YYYY-MM-DD-*.md` | Never touched; old files stay legacy until backfilled |
-| Symlinks beside `AGENTS.md` pointing at a missing `claude.md` (e.g. `GEMINI.md`) | Repointed at `AGENTS.md` |
-
-All templates are fetched before anything is written, so a failed fetch changes nothing.
-Set `DEV_STANDARDS_RAW` to fetch from another branch or a local checkout, e.g.
-`DEV_STANDARDS_RAW=file://$HOME/develop/dev-standards/claude refresh-standards`.
-
-### Migrating an Older Project (`claude.md` → `AGENTS.md`)
-
-Projects scaffolded before this repo switched to `AGENTS.md` still have a `claude.md`.
-Running `refresh-dev-standards.sh` against one of these projects detects the legacy
-file automatically and migrates it in place — no separate command needed:
+A repo whose `AGENTS.md` starts with `<!-- AUTO-GENERATED: base + modules[...] -->` has every rule
+inline. Move it with:
 
 ```sh
-cd ~/Projects/my-older-project
-refresh-standards
+dev-standards migrate --dry-run   # what would move, and the new size
+dev-standards migrate             # needs a clean git tree; commits nothing
 ```
 
-This converts `claude.md` → `AGENTS.md` (preserving `## Project-Specific` byte-for-byte)
-and creates a `CLAUDE.md` bridge stub for Claude Code, without touching any hand-authored
-content already in `CLAUDE.md`. The migration only runs once — subsequent runs take the
-normal refresh path.
+It writes `repo-standards.yaml` from the header, moves `### Next Steps` and `### Technical Debt` to
+`docs/STATUS.md` and dated Review Log entries to `.session/archive/`, word for word, keeps
+the rest of `## Project-Specific`, and runs `generate`. If anything is in the way it stops before
+writing. A repo that is still too big afterwards is migrated, but the command lists its biggest
+sections and exits 1.
+
+### Repos that are not migrated yet
+
+`scripts/refresh-dev-standards.sh` still works on them, including the older `claude.md` files. Its
+rules are frozen at the git tag `legacy-claude-v1` and get no updates (see
+[ADR-0006](.session/specs/adr/0006-one-compact-layout-for-repos-and-workspaces.md)). It refuses to run
+in a repo that has `repo-standards.yaml`.
 
 ---
 
@@ -272,7 +255,7 @@ dev-standards generate ~/workspaces/my-effort --check
 
 The commands need a dev-standards checkout installed editable
 (`uv pip install -e .[dev]`) because the workspace `AGENTS.md` is composed from the local
-`claude/` fragments. Point elsewhere with `--fragments-dir` or `DEV_STANDARDS_CLAUDE_DIR`.
+`standards/` folder. Point elsewhere with `--standards-dir` or `DEV_STANDARDS_DIR`.
 
 ### Creating a workspace
 
@@ -319,21 +302,23 @@ when the rendered files have drifted from the yaml, so it is safe to run in CI o
 | `.claude/settings.local.json` | Merged (gitignored, machine-specific) | Yes — only `permissions.additionalDirectories` is replaced; other keys survive |
 | `.dev-standards-manifest.json` | Generated, committed | No |
 | `.gitignore` | Required lines appended if missing | Yes — nothing is removed |
-| `.session/_template.md`, `.session/specs/adr/_template.md` | Generated from `claude/` | No — canonical copies, replaced on render |
+| `.session/_template.md`, `.session/specs/adr/_template.md` | Generated from `standards/templates/` | No — canonical copies, replaced on render |
 | `.session/specs/adr/index.md`, `.session/archive/` | Created if missing | Yes — never overwritten |
 | `.session/YYYY-MM-DD-*.md`, ADRs | Yours | Yes — render never touches session files |
 | `.env` | Yours (gitignored, holds credentials) | Yes |
 
-The hand-written `## Notes` section at the end of `AGENTS.md` is where a workspace keeps its
-own Next Steps, Technical Debt and Review Log (a new workspace starts with those three
-headings; the bootstrap layout below moves them out). It plays the role `## Project-Specific` plays in a single repo.
+The hand-written `## Notes` section at the end of `AGENTS.md` plays the role that
+`## Project-Specific` plays in a repo. Next Steps and Technical Debt go in `docs/STATUS.md`, and
+the Review Log in `.session/archive/review-log-<year>.md`.
 
-`AGENTS.md` uses these regions: `header`, `standards` (base + selected modules, from `claude/`),
-`workspace-rules` (from `claude/modules/workspace.md`), and `repo-map`. Each repo's
+`AGENTS.md` uses these regions: `header`, `standards` (from `standards/`) and `repo-map`. Each repo's
 `role` in the map comes from its registry YAML `purpose` (when `registry_dir` is set), else
-the `role` field in `workspace.yaml`. If a region's markers are damaged, `render` refuses to
-write rather than guess. Do not run `refresh-dev-standards.sh` on a workspace — it manages
-project `AGENTS.md` files, and a workspace is refreshed with `render`.
+the `role` field in `workspace.yaml`. If a region's markers are damaged, `generate` refuses to
+write rather than guess.
+
+Workspaces made before 2026-12-23 may have the old full layout. Their next `generate` replaces the
+generated regions with the compact ones and keeps `## Notes`; move the Next Steps, Technical
+Debt and Review Log out of it by hand. An explicit `layout: full` is now an error.
 
 `.mcp.json` embeds the absolute workspace path (for `--env-file`), so it changes when the
 workspace is re-rendered on another machine — commit the result or leave it, as you prefer.
@@ -358,7 +343,7 @@ capabilities:                       # what this workspace needs; gaps are report
 
 | Agent | Files |
 |---|---|
-| all | `AGENTS.md`, `docs/standards/` (bootstrap layout), `.mcp.json` |
+| all | `AGENTS.md`, `docs/standards/`, `.mcp.json` |
 | `claude` | `CLAUDE.md`, `.claude/settings.json`, `.claude/settings.local.json` |
 | `agy` | `.agents/plugins/workspace-mcp/` (its `mcp_config.json` links to `.mcp.json`), `.agents/agy/launch.sh`, `.agents/agy/settings.json` |
 | `copilot` | `<name>.code-workspace`, optionally `.vscode/mcp.json` and `.github/copilot-instructions.md` |
@@ -377,7 +362,8 @@ capabilities:                       # what this workspace needs; gaps are report
 - `--check` never writes. It exits 1 on drift and names the canonical source that caused it.
 - `.dev-standards-manifest.json` records the managed files and source hashes. Commit it.
 - Files with machine-specific paths are gitignored, so run `generate` once in a fresh clone.
-- With `agy` enabled, an `AGENTS.md` of 24,000 bytes or more is an error in either layout.
+- An `AGENTS.md` of 24,000 bytes or more is an error, above 18,000 a warning.
+- In a single repo `agy` and `copilot` need no files of their own: both read `AGENTS.md`.
 
 Each agent is one adapter in `dev_standards/adapters/`, with its capabilities pinned to a tested
 version. See ADR-0004.
@@ -404,39 +390,16 @@ dev-standards validate --format json --out report.json
 
 Any `FAIL` makes the result `NON-CONFORMANT`; any `WARN` or `UNKNOWN` makes it `PARTIALLY
 CONFORMANT`. That is the normal best result, because whether instructions were loaded is always
-`UNKNOWN` to a tool. With the bootstrap layout, `AGENTS.md` tells the agent to run `validate` at
+`UNKNOWN` to a tool. `AGENTS.md` tells the agent to run `validate` at
 the start of a session, confirm that point itself, and report gaps before its first change.
 
 - **Install the command once per machine,** so that agents find it:
   `uv tool install --editable ~/develop/dev-standards`.
 - `generate` pre-approves `dev-standards validate` in `.claude/settings.json` and in the agy
   launcher's settings. No other command is approved.
-- `validate` changes nothing in the workspace. `--out` accepts only a `.json` path and replaces
+- `validate` changes nothing in the folder. `--out` accepts only a `.json` path and replaces
   only an earlier report. MCP servers are not started, and secret values are never read out.
 - Claude Code and agy are detected from the variables they set. Copilot needs `--agent copilot`.
-
-### Bootstrap layout (compact `AGENTS.md`)
-
-Antigravity cuts an auto-loaded rule file off at 24,000 bytes, and the default `full` layout
-is larger than that. Set the layout in `workspace.yaml` and render:
-
-```yaml
-standards:
-  modules: [neo4j]
-  layout: bootstrap          # default: full
-```
-
-| File | Content | Ownership |
-|---|---|---|
-| `AGENTS.md` | Environment check, context to load, mandatory principles, pointers, session protocol, repo map (under 10 KB in the pilot) | Marker regions generated |
-| `docs/standards/*.md` | The detailed standards for the selected base and modules, read on demand | Generated; removed when no longer selected |
-| `docs/STATUS.md` | Next Steps and Technical Debt | Yours; created if missing |
-| `.session/archive/review-log-<year>.md` | Review Log, appended directly (no rotation) | Yours |
-
-When you switch an existing workspace, move its Next Steps, Technical Debt and Review Log out
-of `## Notes` by hand; `render` never edits hand-written text. `render` and `check` warn when
-`AGENTS.md` is above 18,000 bytes, and with this layout they exit 1 at 24,000 or more.
-Single repos refreshed by `refresh-dev-standards.sh` still get the full layout.
 
 ---
 
@@ -505,9 +468,9 @@ Every `.session/YYYY-MM-DD-topic.md` file carries YAML frontmatter (`schema_vers
 `title`, `status`, `created`, `repos`, `branch`, `links`) and one `## Ledger` section holding a
 single ` ```yaml session-ledger ` block: `runs`, `outcome`, `decisions`, `questions`,
 `findings`, `checks`, `debt`, `blockers`, `produced`. The template is
-[claude/session-template.md](claude/session-template.md); the rules (item IDs, qualified
-cross-file refs, links pointing backward in time) are in `claude/base.md` under
-Session Management, and the rationale is
+[standards/templates/session-template.md](standards/templates/session-template.md); the rules (item IDs, qualified
+cross-file refs, links pointing backward in time) are in
+[session-management.md](standards/canonical/detailed/session-management.md), and the rationale is
 [ADR-0001](.session/specs/adr/0001-governed-graph-extractable-session-files.md).
 
 ```sh
@@ -549,20 +512,18 @@ a Pydantic model (`dev_standards/standards/models.py`):
 | `applies_to` | `code`, `workspace` |
 | `base` / `module` | Only for that base or module; neither means everyone |
 | `section` / `read_when` | Bootstrap: its `AGENTS.md` section. On-demand: completes "Read before …" |
-| `sources` | The `claude/` sections it was derived from |
 
 ```sh
 # Preferred
-uv run dev-standards standards lint                  # schema, neutrality, legacy coverage
+uv run dev-standards standards lint                  # schema, agent neutrality, tier markers
 uv run dev-standards standards size path/to/AGENTS.md  # warn > 18,000 bytes, exit 1 at >= 24,000
 
 # Fallback (venv activated)
 python -m dev_standards.main standards lint
 ```
 
-`claude/` still feeds single repos and full-layout workspaces, so until a later phase
-replaces it a rule change goes in **both** places. `standards lint` fails when a `claude/`
-fragment changed without being ported; port it, then run `dev-standards standards lock`.
+A changed rule reaches a repo or workspace on its next `dev-standards generate`; until then
+`generate --check` there reports the drift and names the changed standard.
 
 ---
 
@@ -571,10 +532,10 @@ fragment changed without being ported; port it, then run `dev-standards standard
 ```
 dev-standards/
 ├── dev_standards/
-│   ├── main.py              # typer app; `workspace`, `registry`, `bases`, `project`, `standards` sub-apps
-│   ├── standards/           # `dev-standards standards` lint / size / lock; bootstrap renderer
+│   ├── main.py              # typer app; generate, migrate, validate and the sub-apps
+│   ├── standards/           # `dev-standards standards` lint / size; bootstrap renderer
 │   ├── adapters/            # one module per agent runtime (claude, agy, copilot)
-│   ├── workspace/           # `dev-standards generate`; `workspace` new / render / check
+│   ├── workspace/           # `dev-standards generate` / `migrate`; `workspace` new / render / check
 │   ├── conformance/         # `dev-standards validate`
 │   ├── registry/            # `dev-standards registry` generate / add / refresh / rollup / check
 │   ├── project/             # `dev-standards project new` (bootstrap a repo into a workspace)
@@ -583,50 +544,21 @@ dev-standards/
 │   ├── canonical/bootstrap/ # Rules compiled into the bootstrap AGENTS.md
 │   ├── canonical/detailed/  # Standards copied to docs/standards/ and read on demand
 │   ├── agent-specific/      # Rules for one agent runtime
-│   ├── templates/           # AGENTS.bootstrap.md.j2
-│   └── legacy.lock.yaml     # Hashes of the claude/ fragments when last ported
+│   └── templates/           # AGENTS.bootstrap.md.j2, session and ADR templates
 ├── schemas/                 # generated session-{header,ledger}.v1.schema.json (committed)
 ├── docs/
-│   └── registry-schema.md   # the registry file contract
+│   ├── registry-schema.md   # the registry file contract
+│   ├── dev-notes.md         # detail behind the rules in AGENTS.md
+│   ├── STATUS.md            # Next Steps and Technical Debt
+│   └── standards/           # generated for this repo — edit standards/ instead
 ├── scripts/
 │   ├── setup-project.sh          # New project scaffolding
-│   └── refresh-dev-standards.sh  # Update auto-generated AGENTS.md sections (+ claude.md migration)
-├── claude/
-│   ├── HEADER.md            # Auto-gen comment block template
-│   ├── base.md              # Built: Python base (default) — edit base-src/, not this
-│   ├── base-ops.md          # Built: ops base (shell, config, runbooks) — edit base-src/
-│   ├── base-src/            # Base sources: python.md, ops.md, common.md (shared sections)
-│   ├── session-template.md  # Copied to .session/_template.md in new projects
-│   ├── adr-template.md      # Copied to .session/specs/adr/_template.md in new projects
-│   ├── adr-index-template.md # Copied to .session/specs/adr/index.md in new projects
-│   └── modules/
-│       ├── neo4j.md
-│       ├── manifest-analyzer.md
-│       ├── live-exporter.md
-│       ├── ast-analyzer.md
-│       ├── llm.md
-│       ├── infra-ops.md     # Live hosts / networks / Pi-hole; pairs with the ops base
-│       └── workspace.md     # Workspace rules; rendered by `dev-standards workspace`, not in the setup menu
+│   └── refresh-dev-standards.sh  # Legacy: refresh a repo that is not migrated yet
 └── project-templates/
     ├── pyproject.toml.template
     ├── config.yaml.template
     ├── workspace.yaml.template
     └── ARCHITECTURE.md.template
-```
-
----
-
-## One-Off Use (No Local Clone)
-
-If you just want to scaffold once without cloning:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/pdrangeid/dev-standards/main/scripts/setup-project.sh \
-    -o /tmp/setup-project.sh
-# Inspect it first:
-# cat /tmp/setup-project.sh
-bash /tmp/setup-project.sh my-project my_project \
-    https://github.com/pdrangeid/my-project.git "Description here."
 ```
 
 ---

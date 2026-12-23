@@ -14,13 +14,18 @@ from dev_standards.adapters.models import CapabilitySupport
 from dev_standards.standards.library import load_library
 from dev_standards.standards.models import LoadMode, StandardsError
 from dev_standards.standards.render import FAIL_BYTES, size_status
-from dev_standards.workspace.fragments import resolve_fragments_dir
-from dev_standards.workspace.generate import YAML_NAME, portability_problems
-from dev_standards.workspace.models import Workspace, WorkspaceError, load_workspace
+from dev_standards.workspace.generate import kind, library_dir, portability_problems
+from dev_standards.workspace.models import (
+    RepoTarget,
+    Workspace,
+    WorkspaceError,
+    load_target,
+)
 from dev_standards.workspace.render import Drift, diff_plan, plan_render
 
 from .models import CheckResult, CheckStatus, EnvironmentReport
 
+Target = Workspace | RepoTarget
 logger = logging.getLogger(__name__)
 
 END_MARKER = "End of bootstrap standards."
@@ -55,14 +60,14 @@ def detect_agent(env: Mapping[str, str]) -> str | None:
     return found[0] if len(found) == 1 else None
 
 
-def _declared(ws: Workspace, agent: str) -> CheckResult:
+def _declared(ws: Target, agent: str) -> CheckResult:
     if agent in ws.agents.enabled:
-        return _check("agent.declared", PASS, f"{agent} is enabled in {YAML_NAME}")
+        return _check("agent.declared", PASS, f"{agent} is enabled in {ws.config_name}")
     return _check(
         "agent.declared",
         FAIL,
         f"{agent} is not enabled, so its files are not generated. Add it to "
-        f"agents.enabled in {YAML_NAME} and run dev-standards generate",
+        f"agents.enabled in {ws.config_name} and run dev-standards generate",
     )
 
 
@@ -89,7 +94,7 @@ def _runtime(adapter: AgentAdapter) -> tuple[str | None, CheckResult]:
     return version, _check("agent.runtime", UNKNOWN, message)
 
 
-def _repos(ws: Workspace) -> CheckResult:
+def _repos(ws: Target) -> CheckResult:
     missing = ws.missing_paths()
     if missing:
         listing = ", ".join(str(p) for p in missing)
@@ -97,7 +102,7 @@ def _repos(ws: Workspace) -> CheckResult:
     return _check("workspace.repos", PASS, f"All {len(ws.repos)} repos present")
 
 
-def _agents_md(ws: Workspace, root: Path, agent: str) -> list[CheckResult]:
+def _agents_md(root: Path) -> list[CheckResult]:
     """Presence, size and completeness of the rules file on disk."""
     check_id = "instructions.agents_md"
     try:
@@ -105,14 +110,13 @@ def _agents_md(ws: Workspace, root: Path, agent: str) -> list[CheckResult]:
     except (OSError, UnicodeDecodeError) as e:
         return [_check(check_id, FAIL, f"AGENTS.md cannot be read: {e}")]
     size, status = size_status(text)
-    bootstrap = ws.standards.layout == "bootstrap"
-    if status == "fail" and (bootstrap or agent == "agy"):
+    if status == "fail":
         result = _check(
             check_id,
             FAIL,
             f"AGENTS.md is {size:,} bytes, over the {FAIL_BYTES:,}-byte cap",
         )
-    elif bootstrap and END_MARKER not in text:
+    elif END_MARKER not in text:
         result = _check(
             check_id, FAIL, f"AGENTS.md is incomplete: no '{END_MARKER}' line"
         )
@@ -121,30 +125,24 @@ def _agents_md(ws: Workspace, root: Path, agent: str) -> list[CheckResult]:
     else:
         message = f"AGENTS.md present ({size:,} bytes; cap {FAIL_BYTES:,})"
         result = _check(check_id, PASS, message)
-    hint = (
-        f"The agent must confirm that it can see the line '{END_MARKER}'"
-        if bootstrap
-        else "The agent must confirm that it was given the whole file"
-    )
     ingestion = _check(
         "instructions.ingestion",
         UNKNOWN,
-        f"No tool can see whether the agent loaded AGENTS.md. {hint}",
+        "No tool can see whether the agent loaded AGENTS.md. The agent must confirm "
+        f"that it can see the line '{END_MARKER}'",
     )
     return [result, ingestion]
 
 
-def _standards(ws: Workspace, root: Path, library: Path) -> list[CheckResult]:
+def _standards(ws: Target, root: Path, library: Path) -> list[CheckResult]:
     """One result per on-demand standard this workspace selects."""
-    if ws.standards.layout != "bootstrap":
-        return []
     try:
         chosen = [
             s
             for s in load_library(library)
             if s.meta.load_mode is LoadMode.on_demand
             and s.selected(
-                "workspace", ws.standards.base, ws.standards.modules, ws.agents.enabled
+                ws.scope, ws.standards.base, ws.standards.modules, ws.agents.enabled
             )
         ]
     except StandardsError as e:
@@ -174,7 +172,7 @@ def _env_names(path: Path) -> set[str]:
     return names
 
 
-def _mcp(ws: Workspace, root: Path) -> list[CheckResult]:
+def _mcp(ws: Target, root: Path) -> list[CheckResult]:
     """``.mcp.json`` is valid, and each server's command and credentials exist."""
     try:
         text = (root / ".mcp.json").read_text()
@@ -221,16 +219,16 @@ def _mcp(ws: Workspace, root: Path) -> list[CheckResult]:
 
 
 def _sync(
-    ws: Workspace, root: Path, agent: str, fragments: Path, reported: set[str]
+    ws: Target, root: Path, agent: str, library: Path, reported: set[str]
 ) -> list[CheckResult]:
     """``generate --check`` for the shared files and this agent's own.
 
     ``reported`` lists missing files that another check already failed on.
     """
     try:
-        drift = diff_plan(root, plan_render(ws, root, fragments))
+        drift = diff_plan(root, plan_render(ws, root, library))
     except WorkspaceError as e:
-        return [_check("sync", FAIL, f"Cannot compare with workspace.yaml: {e}")]
+        return [_check("sync", FAIL, f"Cannot compare with {ws.config_name}: {e}")]
 
     def foreign(d: Drift) -> bool:
         return any(a.owns(d.path) for n, a in ADAPTERS.items() if n != agent)
@@ -247,14 +245,14 @@ def _sync(
         for d in mine
     ]
     if not results and not reported:
-        message = "Generated files match workspace.yaml (generate --check)"
+        message = f"Generated files match {ws.config_name} (generate --check)"
         results.append(_check("sync", PASS, message))
     if others:
         logger.info(f"Drift in other agents' files, not part of this report: {others}")
     return results
 
 
-def _capabilities(ws: Workspace, adapter: AgentAdapter) -> list[CheckResult]:
+def _capabilities(ws: Target, adapter: AgentAdapter) -> list[CheckResult]:
     """What the workspace requires against what the runtime provides."""
     results = []
     for capability, requirement in ws.capabilities.items():
@@ -274,39 +272,40 @@ def _capabilities(ws: Workspace, adapter: AgentAdapter) -> list[CheckResult]:
     return results
 
 
-def load(path: Path) -> tuple[Workspace, Path]:
-    """The workspace at ``path``; missing repos become a check, not an error."""
+def load(path: Path) -> tuple[Target, Path]:
+    """The target at ``path``; missing repos become a check, not an error."""
     root = path.resolve()
-    return load_workspace(root / YAML_NAME, check_paths=False), root
+    return load_target(root, check_paths=False), root
 
 
-def validate_agent(ws: Workspace, root: Path, agent: str) -> EnvironmentReport:
+def validate_agent(ws: Target, root: Path, agent: str) -> EnvironmentReport:
     """Run every check for one agent."""
     adapter = ADAPTERS[agent]
-    fragments = resolve_fragments_dir()
+    library = library_dir()
     version, runtime = _runtime(adapter)
     declared = _declared(ws, agent)
-    standards = _standards(ws, root, fragments.parent / "standards")
+    standards = _standards(ws, root, library)
     missing = {c.evidence for c in standards if c.status is FAIL and c.evidence}
     if not (root / "AGENTS.md").exists():
         missing.add("AGENTS.md")
-    if not (root / ".mcp.json").exists():
+    if not ws.is_repo and not (root / ".mcp.json").exists():
         missing.add(".mcp.json")
     checks = [
         declared,
         runtime,
-        _repos(ws),
-        *_agents_md(ws, root, agent),
+        *([] if ws.is_repo else [_repos(ws)]),
+        *_agents_md(root),
         *standards,
-        *_mcp(ws, root),
-        *_sync(ws, root, agent, fragments, missing),
+        *([] if ws.is_repo else _mcp(ws, root)),
+        *_sync(ws, root, agent, library, missing),
         *_capabilities(ws, adapter),
     ]
     if declared.status is PASS:
         checks += adapter.validate(ws, root)
     return EnvironmentReport(
         workspace=ws.name,
-        repositories=[r.name for r in ws.repos],
+        kind=kind(ws),
+        repositories=[ws.name] if ws.is_repo else [r.name for r in ws.repos],
         agent=agent,
         adapter_version=adapter.spec.tested_version,
         runtime_version=version,

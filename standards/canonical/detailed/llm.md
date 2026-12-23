@@ -10,15 +10,6 @@ module: llm
 order: 130
 summary: Two-pass pipelines, chunking, LLM config and defensive JSON extraction.
 read_when: Writing code that calls an LLM
-sources:
-- claude/modules/llm.md#Two-Pass Pipeline Pattern
-- claude/modules/llm.md#Chunking Discipline
-- claude/modules/llm.md#Config Conventions for LLM Calls
-- claude/modules/llm.md#Thinking-Model Handling
-- claude/modules/llm.md#Defensive JSON Extraction Pipeline
-- claude/modules/llm.md#Pre-filtering Before LLM Calls
-- 'claude/modules/llm.md#Optional/Advanced: Producer/Consumer Parallel Pipeline'
-- claude/modules/llm.md#What NOT to Do (LLM)
 ---
 # LLM pipelines
 

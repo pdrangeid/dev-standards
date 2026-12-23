@@ -49,7 +49,7 @@ FAKE_SETUP = r"""#!/bin/bash
 set -euo pipefail
 printf '%s\n' "$@" > "$FAKE_SETUP_LOG"
 echo "PROJECTS_DIR=$PROJECTS_DIR" >> "$FAKE_SETUP_LOG"
-echo "DEV_STANDARDS_RAW=$DEV_STANDARDS_RAW" >> "$FAKE_SETUP_LOG"
+echo "DEV_STANDARDS_DIR=$DEV_STANDARDS_DIR" >> "$FAKE_SETUP_LOG"
 read -r answer || true
 echo "MENU=[$answer]" >> "$FAKE_SETUP_LOG"
 d="$PROJECTS_DIR/$1"
@@ -154,11 +154,14 @@ def test_ops_new_workspace_end_to_end(env):
 
     repo = env.develop / "demo-ops"
     agents = (repo / "AGENTS.md").read_text()
-    assert agents.startswith("<!-- AUTO-GENERATED: base:ops + modules[] -->")
-    assert "# Claude Standards: Base Ops Conventions" in agents
-    assert "Purpose of demo-ops." in agents.split("## Project-Specific", 1)[1]
+    assert "docs/standards/ops-shell.md" in agents and "python-tooling" not in agents
+    assert "Purpose of demo-ops." in agents
+    assert "### Layout" in agents.split("## Project-Specific", 1)[1]
+    assert _invoke(["generate", str(repo), "--check"]).exit_code == 0
     for rel in (
         "CLAUDE.md",
+        "repo-standards.yaml",
+        "docs/STATUS.md",
         "README.md",
         "ARCHITECTURE.md",
         ".gitignore",
@@ -438,7 +441,7 @@ def test_python_base_calls_setup_project(env, tmp_path, monkeypatch):
     ]
     assert f"PROJECTS_DIR={env.develop}" in lines
     assert any(
-        line.startswith("DEV_STANDARDS_RAW=file://") and line.endswith("/claude")
+        line.startswith("DEV_STANDARDS_DIR=") and line.endswith("/standards")
         for line in lines
     )
     repo = env.develop / "py-thing"

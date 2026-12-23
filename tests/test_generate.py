@@ -150,17 +150,15 @@ def test_check_attributes_each_kind_of_drift(ws, monkeypatch, tmp_path):
 def test_a_changed_standard_is_named(ws, tmp_path):
     import shutil
 
-    from dev_standards.workspace.fragments import resolve_fragments_dir
+    from dev_standards.standards.library import default_root
 
-    source = resolve_fragments_dir().parent
-    for name in ("claude", "standards"):
-        shutil.copytree(source / name, tmp_path / "ds" / name)
-    fragments = ("--fragments-dir", str(tmp_path / "ds/claude"))
+    shutil.copytree(default_root(), tmp_path / "ds")
+    library = ("--standards-dir", str(tmp_path / "ds"))
     ws.yaml()
-    ws.run(*fragments)
-    std = tmp_path / "ds/standards/canonical/detailed/neo4j.md"
+    ws.run(*library)
+    std = tmp_path / "ds/canonical/detailed/neo4j.md"
     std.write_text(std.read_text() + "\nOne more rule.\n")
-    out = ws.run("--check", *fragments, ok=False)
+    out = ws.run("--check", *library, ok=False)
     assert "docs/standards/neo4j.md: modified changed since the last generate" in out
     assert "CLAUDE.md" not in out
 
@@ -245,13 +243,6 @@ def test_capability_gaps_are_shown_but_do_not_fail(ws):
     ws.yaml("copilot", capabilities={"permission_enforcement": {"required": True}})
     assert "copilot: permission_enforcement is unsupported" in ws.run()
     assert "permission_enforcement is unsupported" in ws.run("--check")
-
-
-def test_full_layout_over_the_limit_fails_only_with_agy(ws):
-    ws.yaml("claude", standards={"modules": ["neo4j"]})
-    ws.run()
-    ws.yaml("claude", "agy", standards={"modules": ["neo4j"]})
-    assert "agy would cut it off" in ws.run(ok=False)
 
 
 def test_unknown_agent_flag(ws):

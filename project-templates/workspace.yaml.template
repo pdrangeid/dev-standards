@@ -50,8 +50,6 @@ mcp:
 standards:
   base: python               # python (default) | ops — shell scripts, host/network config
   modules: [neo4j]           # a base + workspace rules are always included
-  # layout: bootstrap        # compact AGENTS.md (< 24,000 bytes) + docs/standards/ files
-  #                          # read on demand; default `full` inlines every rule
 # An ops workspace (no graph, no MCP servers) would instead use:
 # standards:
 #   base: ops

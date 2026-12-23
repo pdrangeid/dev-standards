@@ -7,10 +7,6 @@ load_mode: bootstrap
 section: context-loading
 order: 20
 summary: Which AGENTS.md governs where, and how cross-repo sessions record their work.
-sources:
-  - claude/modules/workspace.md#Precedence
-  - claude/modules/workspace.md#Working in a repo
-  - claude/modules/workspace.md#Session protocol
 ---
 - Before reading or changing code in a repo listed under Repos, read `<repo>/AGENTS.md`
   and follow it. It governs code inside that repo, including where that repo keeps its own

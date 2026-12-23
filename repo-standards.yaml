@@ -1,0 +1,11 @@
+# repo-standards.yaml — which dev-standards this repo gets. After an edit:
+#   dev-standards generate   (--check reports drift, writes nothing)
+name: dev-standards
+description: Coding-agent standards, plus the tools that scaffold, generate and check them.
+standards:
+  base: python
+  modules: []
+agents:
+  enabled:
+  - claude
+  - agy

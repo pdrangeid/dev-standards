@@ -10,11 +10,6 @@ base: ops
 order: 60
 summary: Bash conventions, shellcheck, dry runs, idempotency, output streams and errors.
 read_when: Writing or changing a shell script or ops helper
-sources:
-- claude/base-src/ops.md#Languages & Tooling
-- claude/base-src/ops.md#Shell Script Conventions
-- claude/base-src/ops.md#Output & Logging
-- claude/base-src/ops.md#Error Handling
 ---
 # Shell scripts and ops tooling
 

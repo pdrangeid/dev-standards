@@ -33,6 +33,15 @@ def _permissions(data: dict) -> dict:
     return permissions if isinstance(permissions, dict) else {}
 
 
+def render_bridge(existing: str | None) -> str:
+    """A repo's ``CLAUDE.md``: the import line first, its own text kept."""
+    if existing is None:
+        return BRIDGE
+    if BRIDGE.strip() in (line.strip() for line in existing.splitlines()):
+        return existing
+    return f"{BRIDGE}\n{existing}"
+
+
 def render_settings_json(ws: "Workspace", existing: str | None, path: Path) -> str:
     """``.claude/settings.json`` — deny each write tool unless writes are allowed.
 
@@ -41,12 +50,14 @@ def render_settings_json(ws: "Workspace", existing: str | None, path: Path) -> s
     """
     ours = _write_rules(ws)
     data = load_json_object(existing, path)
-    data["enableAllProjectMcpServers"] = True
+    if not ws.is_repo:  # a repo's MCP servers are not ours to approve
+        data["enableAllProjectMcpServers"] = True
     permissions = _permissions(data)
     allowed = [e for e in permissions.get("allow", []) if e not in VALIDATE_RULES]
     permissions["allow"] = allowed + VALIDATE_RULES
     kept = [e for e in permissions.get("deny", []) if e not in ours]
-    permissions["deny"] = kept + ([] if ws.allow_writes else ours)
+    if kept or not ws.is_repo:
+        permissions["deny"] = kept + ([] if ws.allow_writes else ours)
     data["permissions"] = permissions
     return dump_json(data)
 
@@ -86,15 +97,19 @@ class ClaudeAdapter:
     def render(self, ws: "Workspace", root: Path) -> dict[str, Desired]:
         """The bridge file plus both merged settings files."""
         settings, local = root / SETTINGS, root / SETTINGS_LOCAL
+        shared = render_settings_json(ws, read_text(settings), settings)
+        if ws.is_repo:
+            bridge = render_bridge(read_text(root / "CLAUDE.md"))
+            return {"CLAUDE.md": bridge, SETTINGS: shared}
         return {
             "CLAUDE.md": BRIDGE,
-            SETTINGS: render_settings_json(ws, read_text(settings), settings),
+            SETTINGS: shared,
             SETTINGS_LOCAL: render_settings_local(ws, read_text(local), local),
         }
 
     def gitignore(self, ws: "Workspace") -> list[str]:
         """Local settings hold absolute repo paths."""
-        return [SETTINGS_LOCAL]
+        return [] if ws.is_repo else [SETTINGS_LOCAL]
 
     def owns(self, rel: str) -> bool:
         """The bridge and the two settings files."""
@@ -109,7 +124,8 @@ class ClaudeAdapter:
         if rel == SETTINGS_LOCAL:
             permissions.pop("additionalDirectories", None)
         else:
-            data.pop("enableAllProjectMcpServers", None)
+            if not ws.is_repo:
+                data.pop("enableAllProjectMcpServers", None)
             for key, ours in (("deny", _write_rules(ws)), ("allow", VALIDATE_RULES)):
                 kept = [e for e in permissions.pop(key, []) if e not in ours]
                 if kept:

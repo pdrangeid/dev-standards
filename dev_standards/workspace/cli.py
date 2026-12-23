@@ -9,9 +9,8 @@ from rich.console import Console
 
 from dev_standards.logging_setup import configure_logging
 
-from .fragments import resolve_fragments_dir
-from .generate import YAML_NAME, fail, run_check, run_generate
-from .models import Workspace, WorkspaceError, load_workspace
+from .generate import fail, library_dir, run_check, run_generate
+from .models import YAML_NAME, Workspace, WorkspaceError, load_workspace
 from .render import apply_plan, plan_render
 
 logger = logging.getLogger(__name__)
@@ -21,10 +20,10 @@ workspace_app = typer.Typer(
 )
 
 _DEBUG = typer.Option(False, "--debug", help="Enable debug logging.")
-_FRAGMENTS = typer.Option(
+_LIBRARY = typer.Option(
     None,
-    "--fragments-dir",
-    help="dev-standards claude/ dir (default: $DEV_STANDARDS_CLAUDE_DIR or checkout).",
+    "--standards-dir",
+    help="standards/ directory (default: $DEV_STANDARDS_DIR or this checkout).",
 )
 
 
@@ -40,7 +39,7 @@ def _git(root: Path, *args: str) -> None:
 
 
 def create_workspace(
-    path: Path, yaml_text: str, fragments: Path, *, commit: bool = True
+    path: Path, yaml_text: str, library: Path, *, commit: bool = True
 ) -> tuple[Workspace, Path, list[str]]:
     """Create a workspace folder from ``yaml_text``: git init, render, first commit.
 
@@ -62,7 +61,7 @@ def create_workspace(
             root.rmdir()
         raise
     _git(root, "init", "-b", "main")
-    changed = apply_plan(root, plan_render(ws, root, fragments))
+    changed = apply_plan(root, plan_render(ws, root, library))
     if commit:
         _git(root, "add", "-A")
         _git(
@@ -82,7 +81,7 @@ def new(
     no_commit: bool = typer.Option(
         False, "--no-commit", help="Skip the initial commit."
     ),
-    fragments_dir: Path | None = _FRAGMENTS,
+    standards_dir: Path | None = _LIBRARY,
     debug: bool = _DEBUG,
 ) -> None:
     """Create a workspace: folder, git init (main), render, first commit, develop."""
@@ -91,13 +90,13 @@ def new(
         if path.exists() and any(path.iterdir()):
             raise WorkspaceError(f"{path} already exists and is not empty")
         load_workspace(from_yaml)  # validate before touching the filesystem
-        fragments = resolve_fragments_dir(fragments_dir)
+        library = library_dir(standards_dir)
         try:
             yaml_text = from_yaml.read_text()
         except OSError as e:
             raise WorkspaceError(f"Cannot read {from_yaml}: {e}") from e
         ws, root, changed = create_workspace(
-            path, yaml_text, fragments, commit=not no_commit
+            path, yaml_text, library, commit=not no_commit
         )
     except WorkspaceError as e:
         raise fail(e) from e
@@ -111,20 +110,20 @@ def new(
 @workspace_app.command("render")
 def render(
     path: Path = typer.Argument(Path("."), help="Workspace folder."),
-    fragments_dir: Path | None = _FRAGMENTS,
+    standards_dir: Path | None = _LIBRARY,
     debug: bool = _DEBUG,
 ) -> None:
     """Re-render generated files. Same as `dev-standards generate`."""
     configure_logging(debug)
-    run_generate(path, fragments_dir=fragments_dir, action="render")
+    run_generate(path, standards_dir=standards_dir, action="render")
 
 
 @workspace_app.command("check")
 def check(
     path: Path = typer.Argument(Path("."), help="Workspace folder."),
-    fragments_dir: Path | None = _FRAGMENTS,
+    standards_dir: Path | None = _LIBRARY,
     debug: bool = _DEBUG,
 ) -> None:
     """Report drift, writing nothing. Same as `dev-standards generate --check`."""
     configure_logging(debug)
-    run_check(path, fragments_dir=fragments_dir, action="check")
+    run_check(path, standards_dir=standards_dir, action="check")

@@ -5,8 +5,8 @@ Layout: ``canonical/bootstrap/`` and ``canonical/detailed/`` hold agent-neutral 
 template.
 """
 
-import hashlib
 import logging
+import os
 import re
 from pathlib import Path
 
@@ -17,8 +17,7 @@ from .models import Classification, LoadMode, Standard, StandardMeta, StandardsE
 
 logger = logging.getLogger(__name__)
 
-LOCK_NAME = "legacy.lock.yaml"
-LEGACY_GLOBS = ("claude/base-src/*.md", "claude/modules/*.md")
+LIBRARY_ENV = "DEV_STANDARDS_DIR"
 
 # Directory -> the load mode its files must declare.
 _DIRS = {
@@ -34,12 +33,36 @@ _AGENT_TERMS = re.compile(
 # A heading or rule may override its file's tier with a trailing _(tier)_ marker.
 _TIER_MARKER = re.compile(r"_\(([a-z-]+)\)_")
 _INLINE_TIERS = {Classification.recommended, Classification.optional}
-_FENCE = re.compile(r"^\s*(```|~~~)")
 
 
 def default_root() -> Path:
     """``standards/`` in this checkout."""
     return Path(__file__).resolve().parents[2] / "standards"
+
+
+def resolve_library(override: Path | None = None) -> Path:
+    """Locate ``standards/``: explicit option, then env var, then the checkout."""
+    root = Path(override or os.environ.get(LIBRARY_ENV) or default_root()).resolve()
+    if not (root / "templates").is_dir():
+        raise StandardsError(
+            f"No standards library at {root} (templates/ missing). Install "
+            f"dev-standards editable from a checkout, or set {LIBRARY_ENV}."
+        )
+    logger.debug(f"Using standards from {root}")
+    return root
+
+
+def read_template(root: Path, name: str) -> str:
+    """A file of ``templates/``, byte-for-byte."""
+    try:
+        return (root / "templates" / name).read_text(encoding="utf-8")
+    except OSError as e:
+        raise StandardsError(f"Cannot read template {name}: {e}") from e
+
+
+def module_names(root: Path) -> set[str]:
+    """Every selectable module."""
+    return {s.meta.module for s in load_library(root) if s.meta.module}
 
 
 def load_standard(path: Path) -> Standard:
@@ -84,30 +107,6 @@ def load_library(root: Path) -> list[Standard]:
     )
 
 
-def headings(text: str, level: int = 2) -> list[str]:
-    """Headings of ``level`` in ``text``, ignoring fenced code blocks."""
-    prefix, found, fenced = "#" * level + " ", [], False
-    for line in text.splitlines():
-        if _FENCE.match(line):
-            fenced = not fenced
-        elif not fenced and line.startswith(prefix):
-            found.append(line[len(prefix) :].strip())
-    return found
-
-
-def legacy_fragments(repo_root: Path) -> list[Path]:
-    """The ``claude/`` fragments the canonical standards were derived from."""
-    return [p for g in LEGACY_GLOBS for p in sorted(repo_root.glob(g))]
-
-
-def legacy_hashes(repo_root: Path) -> dict[str, str]:
-    """``{relative path: sha256}`` of every legacy fragment."""
-    return {
-        p.relative_to(repo_root).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in legacy_fragments(repo_root)
-    }
-
-
 def _lint_one(std: Standard, root: Path) -> list[str]:
     """Problems in one standard that the frontmatter schema can't see."""
     rel = std.path.relative_to(root)
@@ -128,36 +127,6 @@ def _lint_one(std: Standard, root: Path) -> list[str]:
         if tier not in _INLINE_TIERS:
             problems.append(f"{rel}: unknown tier marker _({tier})_")
     return problems
-
-
-def _lint_legacy(standards: list[Standard], root: Path) -> list[str]:
-    """Legacy sections with no canonical standard, dead sources, unported edits."""
-    repo_root = root.parent
-    fragments = legacy_fragments(repo_root)
-    if not fragments:
-        logger.debug("No legacy fragments next to the library; skipping coverage")
-        return []
-    known = {
-        f"{p.relative_to(repo_root).as_posix()}#{h}"
-        for p in fragments
-        for h in headings(p.read_text(encoding="utf-8"))
-    }
-    used = {ref for s in standards for ref in s.meta.sources}
-    problems = [f"{ref}: no canonical standard covers it" for ref in known - used]
-    problems += [
-        f"{ref}: listed as a source but does not exist" for ref in used - known
-    ]
-
-    lock_path = root / LOCK_NAME
-    lock = yaml.safe_load(lock_path.read_text()) if lock_path.is_file() else {}
-    current = legacy_hashes(repo_root)
-    for rel in sorted(set(current) | set(lock or {})):
-        if current.get(rel) != (lock or {}).get(rel):
-            problems.append(
-                f"{rel}: changed since it was ported; port the change to standards/, "
-                "then run `dev-standards standards lock`"
-            )
-    return sorted(problems)
 
 
 def lint_library(root: Path) -> list[str]:
@@ -181,4 +150,4 @@ def lint_library(root: Path) -> list[str]:
             if key in seen:
                 problems.append(f"duplicate {attr} {key}: {seen[key]} and {std.path}")
             seen[key] = std.path
-    return problems + _lint_legacy(loaded, root)
+    return problems

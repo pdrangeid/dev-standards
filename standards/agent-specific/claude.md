@@ -7,10 +7,6 @@ load_mode: on-demand
 order: 900
 summary: How Claude Code and Claude web load these standards and hand work over.
 read_when: You are running as Claude Code or Claude web
-sources:
-  - claude/base-src/common.md#Working Conventions (Claude Collaboration)
-  - claude/base-src/common.md#What NOT to Do (Base Rules)
-  - claude/base-src/common.md#Session Management
 ---
 # Claude surfaces
 

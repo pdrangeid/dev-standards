@@ -10,10 +10,6 @@ base: ops
 order: 70
 summary: Repository layout, where host facts and secrets live, runbooks and required docs.
 read_when: Adding files, host config, secrets or runbooks to an ops repo
-sources:
-- claude/base-src/ops.md#File & Directory Structure
-- claude/base-src/ops.md#Configuration & Secrets
-- claude/base-src/ops.md#Documentation Standards
 ---
 # Ops repository structure, secrets and docs
 

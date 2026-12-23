@@ -208,7 +208,13 @@ class AgyAdapter:
     )
 
     def render(self, ws: "Workspace", root: Path) -> dict[str, Desired]:
-        """The MCP plugin and the launch helper with its session settings."""
+        """The MCP plugin and the launch helper with its session settings.
+
+        A single repo needs neither: agy loads its AGENTS.md itself, and there are no
+        managed MCP servers or sibling repos.
+        """
+        if ws.is_repo:
+            return {}
         return {
             f"{PLUGIN_DIR}/plugin.json": dump_json(
                 {"name": PLUGIN, "version": "1.0.0"}  # --strict wants a version
@@ -220,7 +226,7 @@ class AgyAdapter:
 
     def gitignore(self, ws: "Workspace") -> list[str]:
         """Only the generated folders: hand-written ``.agents/`` files stay tracked."""
-        return [f"{PLUGIN_DIR}/", f"{HELPER_DIR}/"]
+        return [] if ws.is_repo else [f"{PLUGIN_DIR}/", f"{HELPER_DIR}/"]
 
     def owns(self, rel: str) -> bool:
         """Exactly the four generated files."""
@@ -237,6 +243,8 @@ class AgyAdapter:
 
     def validate(self, ws: "Workspace", root: Path) -> list[CheckResult]:
         """The plugin loads, and the user's own rules fit this workspace's server."""
+        if ws.is_repo:
+            return []
         results = [check_plugin(root)]
         try:
             settings = load_json_object(

@@ -18,9 +18,10 @@ from rich.markup import escape
 
 from dev_standards.logging_setup import configure_logging
 from dev_standards.registry.hub import resolve_hub
-from dev_standards.workspace.cli import YAML_NAME
-from dev_standards.workspace.fragments import resolve_fragments_dir
-from dev_standards.workspace.models import WorkspaceError
+from dev_standards.standards.library import module_names
+from dev_standards.standards.models import StandardsError
+from dev_standards.workspace.generate import library_dir
+from dev_standards.workspace.models import YAML_NAME, WorkspaceError
 
 from .steps import STEPS, Options, ProjectError, Runner, Status, StepResult
 
@@ -61,7 +62,7 @@ def _resolve_repos_root(
     explicit: Path | None,
     ws_yaml: Path | None,
     graph_from: Path | None,
-    fragments: Path,
+    library: Path,
 ) -> Path:
     """repos_root: the target workspace's, else --repos-root, else --graph-from's,
     else the folder holding the dev-standards checkout."""
@@ -80,7 +81,7 @@ def _resolve_repos_root(
         if root:
             logger.debug(f"repos_root from --graph-from: {root}")
             return Path(root)
-    root = fragments.resolve().parent.parent
+    root = library.resolve().parent.parent
     logger.debug(f"repos_root defaults to the checkout's parent: {root}")
     return root
 
@@ -175,8 +176,8 @@ def new(
     generate_registry: bool = typer.Option(
         False, "--generate-registry", help="Write the registry file with the LLM."
     ),
-    fragments_dir: Path | None = typer.Option(
-        None, "--fragments-dir", help="dev-standards claude/ dir (default: checkout)."
+    standards_dir: Path | None = typer.Option(
+        None, "--standards-dir", help="standards/ directory (default: this checkout)."
     ),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="Print the plan; change nothing, run nothing."
@@ -207,9 +208,9 @@ def new(
             public=public,
             github=not no_github,
             generate_registry=generate_registry,
-            fragments_dir=fragments_dir,
+            standards_dir=standards_dir,
         )
-    except (ProjectError, WorkspaceError) as e:
+    except (ProjectError, StandardsError, WorkspaceError) as e:
         _summary(name, base, [], "failed")
         raise _fail(str(e)) from e
 
@@ -275,7 +276,7 @@ def _build_options(
     public: bool,
     github: bool,
     generate_registry: bool,
-    fragments_dir: Path | None,
+    standards_dir: Path | None,
 ) -> Options:
     """Validate arguments and resolve defaults before any step runs."""
     if not _NAME_RE.match(name):
@@ -297,16 +298,17 @@ def _build_options(
     if session_topic is not None and not _TOPIC_RE.match(session_topic):
         raise ProjectError(f"invalid --session-topic {session_topic!r}")
 
-    fragments = resolve_fragments_dir(fragments_dir).resolve()
+    library = library_dir(standards_dir)
     mods = [m.strip() for m in modules.split(",") if m.strip()]
-    missing = [m for m in mods if not (fragments / "modules" / f"{m}.md").is_file()]
+    known = module_names(library)
+    missing = [m for m in mods if m not in known]
     if missing:
-        raise ProjectError(f"unknown module(s) {missing} (not in {fragments}/modules)")
-    scripts = Path(os.environ.get(SCRIPTS_ENV) or fragments.parent / "scripts")
+        raise ProjectError(f"unknown module(s) {missing} (known: {sorted(known)})")
+    scripts = Path(os.environ.get(SCRIPTS_ENV) or library.parent / "scripts")
 
     ws = (workspace or new_workspace).expanduser().resolve()
     ws_yaml = ws / YAML_NAME
-    root = _resolve_repos_root(repos_root, ws_yaml, graph_from, fragments)
+    root = _resolve_repos_root(repos_root, ws_yaml, graph_from, library)
     if not root.is_absolute():
         raise ProjectError(f"repos_root must be absolute (got {root})")
 
@@ -317,7 +319,7 @@ def _build_options(
         purpose=purpose.strip(),
         repos_root=root,
         hub=resolve_hub(hub),
-        fragments=fragments,
+        library=library,
         scripts_dir=scripts,
         workspace=ws if workspace is not None else None,
         new_workspace=ws if new_workspace is not None else None,
