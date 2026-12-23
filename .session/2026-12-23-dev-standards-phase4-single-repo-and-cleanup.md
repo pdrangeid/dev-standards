@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-23-dev-standards-phase4-single-repo-and-cleanup
 title: Multi-agent dev-standards, Phase 4. Single-repo compact AGENTS.md & legacy claude/ retirement
-status: active
+status: complete
 status_reason: null
 created: 2026-12-23
 repos:
@@ -90,9 +90,16 @@ directory.
 runs:
   - date: 2026-12-23
     surface: claude-code-cli@cranston-llm
-    summary: In progress.
-    commits: []
-outcome: null
+    summary: >-
+      Settled Q1-Q2, extended the compiler and validate to single repos, added migrate,
+      moved this repo to the compact layout, and retired claude/ behind a git tag.
+    commits:
+      - dev-standards@014f1ec
+outcome:
+  status: met
+  note: >-
+    All six checks pass. The other repos and the six full-layout workspaces were not
+    touched; they move when someone runs migrate or generate there.
 decisions:
   - id: D1
     status: accepted
@@ -100,43 +107,129 @@ decisions:
     text: >-
       Extend the compact bootstrap AGENTS.md + docs/standards/ layout to standalone
       single repos and retire the legacy claude/ directory in dev-standards.
+  - id: D2
+    status: accepted
+    origin: user
+    answers: ["#Q1"]
+    adr: ADR-0006
+    text: >-
+      Every kind of repo uses `repo-standards.yaml` at its root, with the same standards
+      and agents schema as a workspace and `[claude]` as the default.
+  - id: D3
+    status: accepted
+    origin: user
+    answers: ["#Q2"]
+    text: >-
+      The pilot is dev-standards itself. Next Steps and Technical Debt go to
+      docs/STATUS.md, the Review Log to the archive, long notes to docs/.
+  - id: D4
+    status: accepted
+    origin: user
+    adr: ADR-0006
+    text: >-
+      Freeze claude/ in the pushed tag `legacy-claude-v1`, point
+      refresh-dev-standards.sh at it, and remove claude/ from develop now.
+  - id: D5
+    status: accepted
+    origin: user
+    adr: ADR-0006
+    text: >-
+      The compact layout is the only workspace layout. Existing workspaces change on
+      their next generate and are not touched in this session.
+  - id: D6
+    status: accepted
+    origin: agent
+    text: >-
+      Migration is its own command that needs a clean git tree, renders in a scratch
+      folder first and commits nothing. generate refuses an unmigrated AGENTS.md.
+  - id: D7
+    status: accepted
+    origin: agent
+    text: >-
+      Two historical documents in the package folder were moved to .session/archive/
+      rather than deleted.
 questions:
   - id: Q1
-    status: open
+    status: resolved
     text: >-
       How should a standalone repo declare its enabled agent flavors and standards
       profile? Proposed: a lightweight `repo-standards.yaml` (or `[tool.dev-standards]`
       in `pyproject.toml`) using the same `agents.enabled` schema as `workspace.yaml`,
       defaulting to `[claude]`.
   - id: Q2
-    status: open
+    status: resolved
     text: >-
       Which standalone repo should serve as the Phase 4 pilot? Proposed: `dev-standards`
       itself (self-hosting the compact layout and `--check` in CI).
-findings: []
+findings:
+  - id: F1
+    kind: confirmation
+    text: >-
+      migrate ran on scratch clones of 16 repos. A line-by-line comparison found only the
+      moved section headings missing. Three repos (lifeos-ingestor, lifeos-schemata,
+      lifeos-synaptex) stay above 24,000 bytes because of their own text.
+  - id: F2
+    kind: bug
+    text: >-
+      setup-project.sh wrote the description unescaped into pyproject.toml, so quotes in
+      it broke the scaffold. Fixed, and confirmed with a real run against a local bare
+      repo.
+  - id: F3
+    kind: drift
+    text: >-
+      On scratch clones of the workspaces, lifeos-jobs ends at 24,807 bytes on the
+      compact layout, over the limit, until its Notes shrink. lifeos-reporting does not
+      generate because it lists the missing repo lifeos-mcp.
+  - id: F4
+    kind: drift
+    text: >-
+      llm-stack cannot be migrated until its Project-Specific heading is restored.
 checks:
   - id: C1
+    result: pass
     text: >-
       `dev-standards generate` and `generate --check` support standalone single-repo
       targets with the compact <24 KB bootstrap AGENTS.md and docs/standards/ layout.
   - id: C2
+    result: pass
     text: >-
       `dev-standards validate` runs cleanly on a standalone single-repo target.
   - id: C3
+    result: pass
     text: >-
       Pilot standalone repo is migrated, under 18,000 bytes for AGENTS.md, and passes
       `generate --check` and `validate`.
   - id: C4
+    result: pass
     text: >-
       Legacy `claude/` directory is removed with zero dangling references in code,
       tests, or docs.
   - id: C5
+    result: pass
     text: >-
       Full `dev-standards` test suite passes.
   - id: C6
+    result: pass
     text: >-
       README, ARCHITECTURE, and Review Log updated; session-lint passes on this file.
-debt: []
+debt:
+  - id: T1
+    scope: this_repo
+    text: >-
+      Unmigrated repos get no rule updates. Delete refresh-dev-standards.sh when the last
+      one has moved.
+  - id: T2
+    scope: other_repo
+    target_repo: lifeos-mcp
+    text: >-
+      The strategic review reads Next Steps from the project document; for a migrated
+      repo it must also read docs/STATUS.md.
+  - id: T3
+    scope: this_repo
+    text: >-
+      A real (not dry) run of setup-project.sh has no automated test.
 blockers: []
-produced: []
+produced:
+  - {kind: ADR, ref: .session/specs/adr/0006-one-compact-layout-for-repos-and-workspaces.md, repo: dev-standards}
+  - {kind: PythonModule, ref: dev_standards/workspace/migrate.py, repo: dev-standards}
 ```

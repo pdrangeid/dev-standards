@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "sources": {
+    "repo-standards.yaml": "c4e5b14db477fdc1",
+    "standards/agent-specific/claude.md": "6fc622321d85d5b4",
+    "standards/canonical/bootstrap/branch-promotion.md": "f678d97d25ad0aac",
+    "standards/canonical/bootstrap/engineering-guardrails.md": "58fa9e18f056eb2f",
+    "standards/canonical/bootstrap/parsed-logs.md": "6cc6786b78b82064",
+    "standards/canonical/bootstrap/repo-context.md": "e642bb68ac36bf97",
+    "standards/canonical/bootstrap/session-protocol.md": "6b5b40c7c4204048",
+    "standards/canonical/detailed/documentation-currency.md": "0788a4a15f3f20ac",
+    "standards/canonical/detailed/git-workflow.md": "44b8853484c18af3",
+    "standards/canonical/detailed/logging-contract.md": "8e55e5421c10720b",
+    "standards/canonical/detailed/python-cli.md": "7d2a6fe58c8a6a80",
+    "standards/canonical/detailed/python-logging.md": "0d8068f7aef19c17",
+    "standards/canonical/detailed/python-project.md": "1e8417744ac8c7fc",
+    "standards/canonical/detailed/python-tooling.md": "29f82d24a6d5e3c7",
+    "standards/canonical/detailed/session-management.md": "c0a925ce2dda4dd6",
+    "standards/templates/AGENTS.bootstrap.md.j2": "8d095053783ee76c",
+    "standards/templates/adr-template.md": "b908b08483f4b2d9",
+    "standards/templates/session-template.md": "971987f0ea23b099"
+  },
+  "files": {
+    ".claude/settings.json": [
+      "repo-standards.yaml"
+    ],
+    ".session/_template.md": [
+      "standards/templates/session-template.md"
+    ],
+    ".session/specs/adr/_template.md": [
+      "standards/templates/adr-template.md"
+    ],
+    "AGENTS.md": [
+      "repo-standards.yaml",
+      "standards/templates/AGENTS.bootstrap.md.j2",
+      "standards/canonical/bootstrap/engineering-guardrails.md",
+      "standards/canonical/detailed/python-tooling.md",
+      "standards/canonical/bootstrap/repo-context.md",
+      "standards/canonical/bootstrap/session-protocol.md",
+      "standards/canonical/bootstrap/branch-promotion.md",
+      "standards/canonical/detailed/python-cli.md",
+      "standards/canonical/bootstrap/parsed-logs.md",
+      "standards/canonical/detailed/python-logging.md",
+      "standards/canonical/detailed/logging-contract.md",
+      "standards/canonical/detailed/python-project.md",
+      "standards/canonical/detailed/documentation-currency.md",
+      "standards/canonical/detailed/git-workflow.md",
+      "standards/canonical/detailed/session-management.md",
+      "standards/agent-specific/claude.md"
+    ],
+    "CLAUDE.md": [
+      "repo-standards.yaml"
+    ],
+    "docs/standards/claude.md": [
+      "standards/agent-specific/claude.md"
+    ],
+    "docs/standards/documentation-currency.md": [
+      "standards/canonical/detailed/documentation-currency.md"
+    ],
+    "docs/standards/git-workflow.md": [
+      "standards/canonical/detailed/git-workflow.md"
+    ],
+    "docs/standards/logging-contract.md": [
+      "standards/canonical/detailed/logging-contract.md"
+    ],
+    "docs/standards/python-cli.md": [
+      "standards/canonical/detailed/python-cli.md"
+    ],
+    "docs/standards/python-logging.md": [
+      "standards/canonical/detailed/python-logging.md"
+    ],
+    "docs/standards/python-project.md": [
+      "standards/canonical/detailed/python-project.md"
+    ],
+    "docs/standards/python-tooling.md": [
+      "standards/canonical/detailed/python-tooling.md"
+    ],
+    "docs/standards/session-management.md": [
+      "standards/canonical/detailed/session-management.md"
+    ]
+  }
+}

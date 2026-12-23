@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(dev-standards validate)",
+      "Bash(dev-standards validate --agent claude)"
+    ]
+  }
+}
