@@ -507,11 +507,10 @@ itself, and `setup-project.sh` stays Python-only.
 - `claude/modules/infra-ops.md`'s Pi-hole v6 details (`pihole.toml`, `pihole-FTL --config`) were written from knowledge, not checked against a live v6 host; the module tells agents to confirm with `pihole -v` / `pihole -h` first
 
 - Single repos have no bootstrap layout or size gate; most of their `AGENTS.md` files (this one included) are above Antigravity's 24,000-byte cut-off, so it never sees their Project-Specific section. Phase 2 work
-- The parent session `2026-12-22-dev-standards-multi-agent-architecture`, which the Phase 1 session file links to, is not in this repo
 
 ### Next Steps
 
-0. **Multi-agent standards, Phase 2** — review and merge `feature/dev-standards-canonical-bootstrap` (here and in `lifeos-codebase-session-modeling`), add the missing parent session file, then draft the Phase 2 session: agent adapters, capability registry, `generate --check`, the bootstrap layout for single repos, retiring `claude/`. Phase 3 is `dev-standards validate`
+0. **Multi-agent standards, Phase 2** — Phase 1 is merged; the umbrella plan is `.session/2026-12-22-dev-standards-multi-agent-architecture.md`. Run the Phase 2 session: agent adapters, capability registry, `generate --check`, the bootstrap layout for single repos, retiring `claude/`. Phase 3 is `dev-standards validate`
 1. **Finish the session-format rollout** — `refresh-dev-standards.sh` has been run in all 13 downstream repos (2026-09-25); the results are uncommitted there. Merge `feature/workspace-parity` (it contains `feature/rollout-fixes`), re-run refresh in `lifeos-core`, `lifeos-envprofiler`, `lifeos-ingestor`, `lifeos-mcp` and `lifeos-neo4j` to repoint their dangling `GEMINI.md -> claude.md` symlinks, then commit + push each repo (`lifeos-collector` is on a `claude/…` branch, not `develop`). Then fix the `lifeos-mcp` strategic-review query (see Technical Debt)
 2. **Move or delete historical artifacts** — `claude.md.monolith` and `claude-code-session-starter.md`
 3. **Remove the `rich<14` upper-bound pin** from `pyproject.toml` and the `setup-project.sh` heredoc (see Recommendations)
