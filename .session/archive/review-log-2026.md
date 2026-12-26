@@ -52,3 +52,7 @@ Completed `.session/2026-12-23-dev-standards-phase3-validation-and-conformance.m
 **2026-12-23 — Compact layout for single repos, `claude/` retired (multi-agent Phase 4)**
 
 Completed `.session/2026-12-23-dev-standards-phase4-single-repo-and-cleanup.md`. A single repo now declares its base, modules and agents in `repo-standards.yaml` and uses the same `generate`, `--check` and `validate` as a workspace. Added `dev-standards migrate` for the old inline layout; it was run on scratch clones of 16 repos and compared line by line, and lost nothing but the moved headings. This repo was the pilot: `AGENTS.md` went from 49,733 to 8,529 bytes. `claude/` is frozen at the tag `legacy-claude-v1`, which `refresh-dev-standards.sh` now reads, and the full workspace layout is gone. Fixed on the way: `setup-project.sh` failed on a description containing quotes. See ADR-0006.
+
+**2026-12-26 — Session-start briefing step in the bootstrap standard**
+
+The context-loading list now tells an agent with the lifeos-synaptex `get_briefing` tool to call it once at session start (brief by default), to ask for more only when the task needs it, and to go on without it when the tool or the scope is missing. Adds about 425 bytes to each `AGENTS.md`; a repo that has not been rendered again gets a `WARN` from `validate`. Workspace session `lifeos-codebase-session-modeling/2026-12-23-context-loop-phase2b-session-start`.
