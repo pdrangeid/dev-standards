@@ -69,7 +69,7 @@ needed) is this session (D4).
 
 ## Relevant Specs / Schemas / Examples
 
-### Managed list (machine-local; location is Q1)
+### Managed list (`~/.repository_registry/managed.yaml`, D11)
 
 ```yaml
 schema_version: 1
@@ -119,7 +119,7 @@ machine-local report (D8).
 
 **Engine**
 
-1. Get Paul's answers to Q1-Q3. Check that F1-F5 still hold.
+1. Check that F1-F5 still hold. Q2 can wait until Instruction 10.
 2. Add output hashes to the manifest (version 2, reading version 1) and make `diff_plan` report a
    hand edit even when a source changed too. A version 1 manifest has no baseline, so its first
    refresh is a reviewed, manual `generate`.
@@ -209,13 +209,25 @@ decisions:
       only reported.
     status: accepted
     origin: user
+  - id: D11
+    text: The managed list is ~/.repository_registry/managed.yaml, a file of its own in the hub.
+    status: accepted
+    origin: user
+    answers: ["#Q1"]
+  - id: D12
+    text: >-
+      The commands are dev-standards refresh check, refresh run and refresh report. generate stays
+      the single-folder command.
+    status: accepted
+    origin: user
+    answers: ["#Q3"]
 questions:
   - id: Q1
     text: >-
       Where does the managed list live? Recommended: its own file, managed.yaml, in the existing hub
       ~/.repository_registry, because a hub entry describes a repo and does not mean it may be
       written to. Check first that the hub commands ignore the file.
-    status: open
+    status: resolved
     required_before: Instruction 3
   - id: Q2
     text: >-
@@ -227,7 +239,7 @@ questions:
     text: >-
       What are the commands called? Recommended: a refresh sub-app (dev-standards refresh check, run
       and report), because generate stays the single-folder command.
-    status: open
+    status: resolved
     required_before: Instruction 4
 findings:
   - id: F1
