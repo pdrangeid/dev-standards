@@ -10,7 +10,8 @@ repos:
   - {name: lifeos-hostops, role: secondary}
 branch: feature/automated-standards-refresh
 links:
-  depends_on: []
+  depends_on:
+    - lifeos-harness/2026-12-26-delegate-command
   supersedes: []
   split_from: null
   references:
@@ -221,6 +222,13 @@ decisions:
     status: accepted
     origin: user
     answers: ["#Q3"]
+  - id: D13
+    text: >-
+      The code of this session is written by the local model through lifeos-harness delegate, which
+      is built first. Hand-edit detection (Instruction 2) is its first real task. The frontier model
+      writes the specs and tests and reviews the diffs.
+    status: accepted
+    origin: user
 questions:
   - id: Q1
     text: >-
