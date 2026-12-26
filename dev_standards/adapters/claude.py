@@ -115,6 +115,12 @@ class ClaudeAdapter:
         """The bridge and the two settings files."""
         return rel in ("CLAUDE.md", SETTINGS, SETTINGS_LOCAL)
 
+    def hashable(self, rel: str, ws: "Workspace") -> bool:
+        """A repo's CLAUDE.md keeps the user's text; both settings files merge."""
+        if rel == "CLAUDE.md":
+            return not ws.is_repo
+        return rel not in (SETTINGS, SETTINGS_LOCAL)
+
     def release(self, rel: str, current: str, ws: "Workspace") -> str | None:
         """Drop our keys; hand-written CLAUDE.md text and other settings stay."""
         if rel == "CLAUDE.md":

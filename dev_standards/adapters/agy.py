@@ -237,6 +237,10 @@ class AgyAdapter:
             LAUNCHER,
         )
 
+    def hashable(self, rel: str, ws: "Workspace") -> bool:
+        """Never: these files hold machine-specific paths and are not committed."""
+        return False
+
     def release(self, rel: str, current: str, ws: "Workspace") -> str | None:
         """Everything here is generated whole, in folders of our own: delete it."""
         return None
