@@ -44,6 +44,10 @@ class AgentAdapter(Protocol):
         """True if ``rel`` is a path this adapter may ever write."""
         ...
 
+    def hashable(self, rel: str, ws: "Workspace") -> bool:
+        """Whether the manifest records a hash of what generate wrote to ``rel``."""
+        ...
+
     def release(self, rel: str, current: str, ws: "Workspace") -> str | None:
         """What must remain of an owned file when the agent is turned off.
 

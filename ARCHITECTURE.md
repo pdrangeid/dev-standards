@@ -98,11 +98,11 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `standards/cli.py` | `standards lint/size` | Exit 1 on problems; plain `SUMMARY` log line |
 | `workspace/models.py` | Validate the config files | `Target` → `Workspace` / `RepoTarget`, exactly one file per folder. Workspace: absolute `repos_root`, optional `graph` (required when a Neo4j MCP server is listed), `standards.base` (default `python`), `graph.database` (default `neo4j`) vs. informational `graph.profile`, `allow_writes` needs `read_only: false`, repo dirs exist, pinned MCP version; `KNOWN_SERVERS` env/tool contract |
 | `workspace/migrate.py` | `migrate` | Legacy header → config; fence-aware section split; verbatim moves; clean-tree check and a scratch render before any write |
-| `adapters/` | One module per agent runtime | `AdapterSpec` (native / emulated / unsupported, tested version, `run` or `docs` evidence); `render`, `gitignore`, `owns`, `release`, `validate`; `capability_gaps`; the agy launcher merges the user's permission lists |
+| `adapters/` | One module per agent runtime | `AdapterSpec` (native / emulated / unsupported, tested version, `run` or `docs` evidence); `render`, `gitignore`, `owns`, `hashable`, `release`, `validate`; `capability_gaps`; the agy launcher merges the user's permission lists |
 | `conformance/models.py` | Report schema | `CheckStatus`, `CheckResult`, `EnvironmentReport` (unique check ids, derived `overall`), `ConformanceReport` envelope |
 | `conformance/checks.py` | The checks | Declaration, runtime version, repos, `AGENTS.md`, standards, MCP, drift, capabilities, then the adapter's own; agent detection from verified env markers |
 | `conformance/cli.py` | `validate` | Text / JSON output, exit codes, guarded `--out`; plain `SUMMARY` log line |
-| `workspace/manifest.py` | `.dev-standards-manifest.json` | Relative paths + source hashes; paths outside the workspace rejected |
+| `workspace/manifest.py` | `.dev-standards-manifest.json` | Relative paths, source hashes and output hashes; paths outside the workspace rejected |
 | `workspace/generate.py` | `generate [--agents] [--check]` | Shared by `workspace render/check`; `.mcp.json` portability, size budget, capability gaps; plain `SUMMARY` log line |
 | `workspace/registry.py` | Repo descriptions | `<repo>_registry.yaml` then aggregate `registry.yaml`, field `purpose` |
 | `workspace/render.py` | Desired-state engine | Plan without writes; marker-region merge; agent files from the adapters; stale files and drift causes from the manifest; `.session/` scaffold (templates owned, ADR index + archive create-only); plan → apply / diff; `docs/standards/` and a create-only `docs/STATUS.md` |
