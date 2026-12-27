@@ -377,8 +377,8 @@ findings:
     kind: confirmation
     text: >-
       The report-only job standards_refresh_check is built in lifeos-hostops on
-      feature/standards-refresh-check, with a test, and ran in a cron-like environment. It is not
-      installed yet. lifeos-jobwatch does not know the job until it is added to its config.
+      feature/standards-refresh-check, with a test. It is on hostops develop (62f54dc), installed in the
+      crontab at 23:30 since 2026-12-27, and one run through lifeos-run gave 12 CURRENT in 6 seconds. lifeos-jobwatch does not know the job until it is added to its config.
 checks:
   - id: C1
     text: One command checks every enabled target, reports an outcome for each and writes to none

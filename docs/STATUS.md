@@ -2,7 +2,7 @@
 
 ## Next Steps
 
-0. **Roll out `dev-standards refresh`** (session `2026-12-26-automated-standards-refresh`, Instructions 10-12): 12 repos are registered and current. Next, schedule `refresh check` at 23:30 through lifeos-hostops, report-only for two weeks
+0. **Finish the `dev-standards refresh` rollout** (session `2026-12-26-automated-standards-refresh`, Instructions 11-12): the report-only check runs at 23:30 since 2026-12-27. After two clean weeks (2027-01-10) decide on the unattended push. Add the job `standards_refresh_check` to the lifeos-jobwatch config
 1. **Move the other repos to the compact layout**, one at a time: commit or stash, `dev-standards migrate`, review, commit. A dry run on 2026-12-23 worked for all but `llm-stack` (see Technical Debt). `lifeos-ingestor`, `lifeos-schemata` and `lifeos-synaptex` stay above 24,000 bytes until some of their own text moves to `docs/`; `lifeos-collector` and `lifeos-core` are above the 18,000 warning
 2. **Run `dev-standards generate` in the six workspaces that had the full layout** and review the diff. `lifeos-jobs` will be over the limit until its Notes shrink, and `lifeos-reporting` lists the missing repo `lifeos-mcp`
 3. **Move infra-dirthaven onto the ops base**: migrate it, set `standards: {base: ops, modules: [infra-ops]}` in its `repo-standards.yaml`, `generate`, then clean the Python leftovers out of its README and ARCHITECTURE
