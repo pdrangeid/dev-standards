@@ -151,7 +151,10 @@ machine-local report (D8).
 runs:
   - date: 2026-12-27
     surface: claude-code-cli@cranston-llm
-    summary: In progress. Rechecked F1-F6 and started the refresh engine.
+    summary: >-
+      Rechecked F1-F6. Built refresh check, run and report (Instructions 1-7) in three delegated
+      tasks, reviewed and corrected them, and rehearsed a refresh on scratch copies of ten repos.
+      The rollout (Instructions 8-12) waits for Paul.
     commits: []
 outcome: null
 decisions:
@@ -321,31 +324,50 @@ findings:
       The repo_updates line in the live crontab is commented out on 2026-12-27, but not in
       schedule/crontab.tmpl of lifeos-hostops. It still ran at 23:00 on 2026-12-26. Who changed it and
       why is not known. The next install.sh would switch it on again. Matters for Q2 and C10.
+  - id: F9
+    kind: confirmation
+    text: >-
+      refresh check on all 26 folders on 2026-12-27 took 7 seconds and changed none of them: 14
+      REVIEW_REQUIRED (no output hashes yet), 9 SKIPPED, 3 FAILED. Each needs one reviewed generate
+      before a refresh can do it.
+  - id: F10
+    kind: confirmation
+    text: >-
+      Rehearsal on scratch clones of ten repos with local bare remotes: the first generate changed
+      only AGENTS.md and the manifest in each. After a source change 8 were refreshed and pushed, a
+      hand edit was kept and reported, a dirty tree was skipped, and a second run changed nothing.
+      C3 to C8 rest on this and the tests, not on a refresh of the real repos.
+  - id: F11
+    kind: bug
+    text: >-
+      Review of the delegated code found faults that its tests missed, all fixed with a test where
+      it matters: a NotReady after the plan crashed the command, a commit took in files that someone
+      else had staged, and an error with square brackets lost its text.
 checks:
   - id: C1
     text: One command checks every enabled target, reports an outcome for each and writes to none
-    result: pending
+    result: pass
   - id: C2
     text: One command refreshes the eligible targets, and each repo's refresh is on origin/develop
     result: pending
   - id: C3
     text: An unregistered repo is never modified
-    result: pending
+    result: pass
   - id: C4
     text: A second run against unchanged inputs makes no change and no commit
-    result: pending
+    result: pass
   - id: C5
     text: A hand edit in a generated region is reported and kept, also when a source changed
-    result: pending
+    result: pass
   - id: C6
     text: Dirty, wrong-branch and unpushed targets are skipped with the reason
-    result: pending
+    result: pass
   - id: C7
     text: A refresh commit holds only generated files and the manifest
-    result: pending
+    result: pass
   - id: C8
     text: One failing target does not stop the run and shows in the table, the JSON and the exit code
-    result: pending
+    result: pass
   - id: C9
     text: The job runs from the hostops crontab for two weeks in report-only mode without a false report
     result: pending
