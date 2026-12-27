@@ -34,15 +34,20 @@ At the start of a session, before you change anything:
 Before you modify any file:
 
 1. Read this file to the end.
-2. List `.session/`. If a dated file has `status: active` or `draft`, read it: it holds the
+2. If you have a `get_briefing` tool (MCP server `lifeos-synaptex`), call it once with this
+   folder's repo or workspace name as `scope`. The default is brief; ask for other sections
+   by name only when the task needs them, and do not brief every repo. If its `version` is
+   not git HEAD, the graph is behind: say so and trust the files. If the tool is missing or
+   does not know the scope, say so in one line and go on.
+3. List `.session/`. If a dated file has `status: active` or `draft`, read it: it holds the
    goal, constraints and locked decisions. If there is none, ask whether there is a session
    to load, or proceed with the user's instructions.
-3. Read `docs/STATUS.md` if it exists (Next Steps, Technical Debt).
-4. Skim `.session/specs/adr/index.md` if it exists. Open only the ADRs that bear on the
+4. Read `docs/STATUS.md` if it exists (Next Steps, Technical Debt).
+5. Skim `.session/specs/adr/index.md` if it exists. Open only the ADRs that bear on the
    task, and skip superseded ones.
-5. Read `ARCHITECTURE.md` of the repo you are about to change, if it has one.
-6. Read every detailed standard whose "Read before" entry (section 4) matches the task.
-7. Confirm your understanding of the goal and constraints before you start.
+6. Read `ARCHITECTURE.md` of the repo you are about to change, if it has one.
+7. Read every detailed standard whose "Read before" entry (section 4) matches the task.
+8. Confirm your understanding of the goal and constraints before you start.
 
 ## 3. Mandatory principles
 
@@ -61,6 +66,19 @@ These hold for every agent and every task. The detailed standards add to them.
   again.
 - Keep `README.md` and `ARCHITECTURE.md` true to what the code does.
 - Report check results as they are: a check that failed or was not run is recorded that way.
+
+### Delegate code-writing
+
+- You plan, write the task and its tests, and review. The local model writes the code: hand
+  it over with `lifeos-harness delegate`. Read the delegation standard (section 4) first.
+- **Delegate** a feature, bug fix or refactor in one Python repo that tests can specify.
+- **Write it yourself** when it is smaller than its task text would be, spans repos, or
+  needs a network, a database, a real model or new packages. Tests, docs, standards and
+  session files are yours too.
+- When you write code yourself that fits "Delegate", say why in one line before you start.
+  The user's word on who writes it wins.
+- A passed task means ready for review, never done. Review the whole diff before you merge.
+- Skip this section if you are the model doing a delegated task.
 
 ### Branches and promotion gates
 
@@ -84,6 +102,7 @@ file states its tier: `Mandatory` (every agent must honor it), `Recommended`, `O
 | Read before | Standard | Tier |
 |---|---|---|
 | Writing or changing Python code, dependencies or pyproject.toml | [`docs/standards/python-tooling.md`](docs/standards/python-tooling.md) | Mandatory |
+| Building a feature, fixing a bug or refactoring in a Python repo | [`docs/standards/delegation.md`](docs/standards/delegation.md) | Mandatory |
 | Adding or changing a CLI command | [`docs/standards/python-cli.md`](docs/standards/python-cli.md) | Mandatory |
 | Adding log output to Python code | [`docs/standards/python-logging.md`](docs/standards/python-logging.md) | Mandatory |
 | Changing logs, run summaries or package names of a scheduled or parsed tool | [`docs/standards/logging-contract.md`](docs/standards/logging-contract.md) | Mandatory |
