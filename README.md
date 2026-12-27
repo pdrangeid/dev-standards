@@ -483,6 +483,29 @@ contract asks for alongside its console output.
 
 ---
 
+## Refresh Check
+
+`dev-standards refresh check` answers "which of my folders are behind the standards?" without
+writing anything. It reads a machine-local **managed list**, `managed.yaml` in the registry hub
+(`--managed` overrides; the list is never committed), naming one or more repos or workspaces:
+
+```yaml
+schema_version: 1
+targets:
+  - {path: ~/develop/my-repo}
+  - {path: ~/workspaces/my-effort, enabled: false}
+```
+
+Each target gets an outcome and a reason: `CURRENT` (nothing to do), `STALE` (n files to
+refresh), `REVIEW_REQUIRED` (a generated file was edited by hand, or has no recorded hash and
+the render would not keep the user's part), `SKIPPED` (disabled, missing, detached HEAD, dirty
+tree, not level with `origin/develop`, …) or `FAILED`. The dev-standards checkout that holds the
+standards is checked last, so a later writing command can commit to it without moving the
+standards under the other targets mid-run. Exit code is 1 unless every target is current,
+updated or disabled; a plain `SUMMARY action=refresh-check …` log line accompanies the table.
+
+---
+
 ## Session Files and `session-lint`
 
 Every `.session/YYYY-MM-DD-topic.md` file carries YAML frontmatter (`schema_version: 1`, `id`,

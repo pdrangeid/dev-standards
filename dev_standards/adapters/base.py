@@ -48,6 +48,10 @@ class AgentAdapter(Protocol):
         """Whether the manifest records a hash of what generate wrote to ``rel``."""
         ...
 
+    def merges(self, rel: str, ws: "Workspace") -> bool:
+        """Whether a render keeps the user's own part of ``rel``."""
+        ...
+
     def release(self, rel: str, current: str, ws: "Workspace") -> str | None:
         """What must remain of an owned file when the agent is turned off.
 

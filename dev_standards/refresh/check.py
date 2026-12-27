@@ -1,0 +1,164 @@
+"""``dev-standards refresh check``: one read-only outcome per managed target.
+
+Each target gets an outcome and a reason; nothing is written. The dev-standards
+checkout that holds the standards goes last, because a later command commits to
+it, which would move the standards under the other targets.
+"""
+
+import logging
+from pathlib import Path
+
+from dev_standards.adapters import ADAPTERS
+from dev_standards.standards.render import FAIL_BYTES, size_status
+from dev_standards.workspace.generate import compile_target, kind
+from dev_standards.workspace.manifest import Manifest, load_manifest
+from dev_standards.workspace.models import RepoTarget, Workspace, load_target
+from dev_standards.workspace.render import Drift, diff_plan, owner
+
+from .git_state import GitError, ineligible, revision, top_folder
+from .managed import ManagedList, ManagedTarget
+from .models import Change, Outcome, RefreshReport, TargetResult
+
+logger = logging.getLogger(__name__)
+
+
+def review_reason(
+    drift: Drift, ws: Workspace | RepoTarget, old: Manifest | None
+) -> str | None:
+    """Why a refresh may not write this file, or None when it may."""
+    if old is None:
+        return "no manifest, so no recorded output to compare with"
+    if old.version == 1:
+        return "manifest version 1 has no output hashes"
+    if drift.hand_edited is True:
+        return "edited by hand since the last generate"
+    if drift.hand_edited is None and not _preserves_user(drift.path, ws):
+        return "no recorded hash for this file"
+    return None
+
+
+def _preserves_user(rel: str, ws: Workspace | RepoTarget) -> bool:
+    """True when a render keeps the user's own part of ``rel``."""
+    if rel == ".gitignore":
+        return True
+    adapter = owner(rel)
+    return adapter is not None and ADAPTERS[adapter].merges(rel, ws)
+
+
+def check_targets(managed: ManagedList, library: Path) -> RefreshReport:
+    """Check every target of the managed list against the standards; write nothing."""
+    library = Path(library)
+    checkout = top_folder(library)
+    problem: str | None
+    if checkout is None:
+        problem = "not in a git repository"
+    else:
+        try:
+            problem = ineligible(checkout, is_repo=True)
+        except GitError as e:
+            problem = str(e)
+    results = [_check_target(target, library) for target in managed.targets]
+    if checkout is not None:
+        results.sort(key=lambda r: Path(r.path) == checkout)
+    return RefreshReport(
+        action="check",
+        standards_revision=revision(checkout) if checkout else None,
+        standards_problem=problem,
+        results=results,
+    )
+
+
+def _check_target(target: ManagedTarget, library: Path) -> TargetResult:
+    """One target's outcome; never raises, so one bad target cannot stop the run."""
+    path = target.path
+    if not target.enabled:
+        return TargetResult(
+            path=str(path),
+            name=path.name,
+            outcome=Outcome.SKIPPED,
+            reason="disabled in the managed list",
+            enabled=False,
+        )
+    if not path.exists():
+        return TargetResult(
+            path=str(path),
+            name=path.name,
+            outcome=Outcome.SKIPPED,
+            reason="folder not found",
+        )
+    try:
+        ws = load_target(path)
+    except Exception as e:
+        return _failed(path, path.name, e)
+    try:
+        return _inspect(path, ws, library)
+    except Exception as e:
+        return _failed(path, ws.name, e)
+
+
+def _inspect(path: Path, ws: Workspace | RepoTarget, library: Path) -> TargetResult:
+    """Eligibility, plan, size and drift for one loaded target."""
+    reason = ineligible(path, is_repo=ws.is_repo)
+    if reason:
+        return TargetResult(
+            path=str(path),
+            name=ws.name,
+            kind=kind(ws),
+            outcome=Outcome.SKIPPED,
+            reason=reason,
+        )
+    _, root, _, plan = compile_target(path, None, library)
+    size, status = size_status(str(plan["AGENTS.md"]))
+    if status == "fail":
+        return TargetResult(
+            path=str(path),
+            name=ws.name,
+            kind=kind(ws),
+            outcome=Outcome.FAILED,
+            reason=(
+                f"AGENTS.md is {size:,} bytes (limit {FAIL_BYTES:,}); move "
+                "hand-written text to docs/ and link to it"
+            ),
+        )
+    drift = diff_plan(root, plan)
+    changes: list[Change] = []
+    reviews: list[str] = []
+    if drift:
+        old = load_manifest(root)
+        for d in drift:
+            review = review_reason(d, ws, old)
+            changes.append(
+                Change(
+                    path=d.path,
+                    kind=d.kind,
+                    cause=d.cause,
+                    hand_edited=d.hand_edited,
+                    review=review,
+                )
+            )
+            if review:
+                reviews.append(f"{d.path}: {review}")
+    if not drift:
+        outcome, reason = Outcome.CURRENT, ""
+    elif reviews:
+        outcome, reason = Outcome.REVIEW_REQUIRED, "; ".join(reviews)
+    else:
+        outcome, reason = Outcome.STALE, f"{len(drift)} file(s) to refresh"
+    return TargetResult(
+        path=str(path),
+        name=ws.name,
+        kind=kind(ws),
+        outcome=outcome,
+        reason=reason,
+        changes=changes,
+    )
+
+
+def _failed(path: Path, name: str, e: Exception) -> TargetResult:
+    """A FAILED result for one target; an empty exception text becomes its type."""
+    return TargetResult(
+        path=str(path),
+        name=name,
+        outcome=Outcome.FAILED,
+        reason=str(e) or type(e).__name__,
+    )

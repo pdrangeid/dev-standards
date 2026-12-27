@@ -117,6 +117,10 @@ class CopilotAdapter:
         """The workspace file and the VS Code shim keep the user's own entries."""
         return rel != VSCODE_MCP and not (rel.endswith(SUFFIX) and "/" not in rel)
 
+    def merges(self, rel: str, ws: "Workspace") -> bool:
+        """The VS Code shim and a root workspace file keep the user's entries."""
+        return rel == VSCODE_MCP or (rel.endswith(SUFFIX) and "/" not in rel)
+
     def release(self, rel: str, current: str, ws: "Workspace") -> str | None:
         """Drop our folders or servers; the user's other keys stay."""
         if rel == INSTRUCTIONS:
