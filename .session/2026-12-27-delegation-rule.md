@@ -46,8 +46,10 @@ Out of scope: a hook that enforces the rule, and changes to the harness.
 runs:
   - date: 2026-12-27
     surface: claude-code-cli@cranston-llm
-    summary: Installed the command, wrote the rule and the standard, rendered them in this repo only.
-    commits: []
+    summary: >-
+      Installed the command, wrote the rule and the standard, rendered them here,
+      merged after Paul's review, and refreshed 13 registered repos.
+    commits: [dev-standards@d18f0f9, dev-standards@ccbb260]
 outcome: null
 decisions:
   - id: D1
@@ -60,13 +62,13 @@ decisions:
     text: >-
       The rule is a mandatory bootstrap standard with an on-demand detailed standard behind it. Both
       apply to the python base only, because delegate needs a .venv and tests.
-    status: proposed
+    status: accepted
     origin: agent
   - id: D3
     text: >-
       An agent that writes delegable code itself says why in one line. The rule exempts the model that
       does a delegated task.
-    status: proposed
+    status: accepted
     origin: agent
 questions: []
 findings:
@@ -83,6 +85,18 @@ findings:
       workspace lifeos-jobs (26,173). infra-dirthaven, llm-stack and the workspace llm-infra are on the
       ops base and do not get the rule. lifeos-hostops gets it, but has no .venv, so delegate refuses
       it.
+  - id: F3
+    kind: confirmation
+    text: >-
+      refresh run updated and pushed 13 repos, now including lifeos-ingestor, lifeos-schemata and
+      lifeos-synaptex, and a second check gave 14 CURRENT. lifeos-hostops was skipped because it is on
+      feature/runtime-checkouts. The workspaces are not done, so C3 stays pending.
+  - id: F4
+    kind: drift
+    text: >-
+      One untracked draft session file in the dev-standards checkout stops refresh run. This run used
+      --standards-dir with a clean clone of origin/develop. An unattended refresh needs such a clone
+      too, or any draft left here blocks it.
 checks:
   - id: C1
     text: The installed command runs a task check from a folder outside lifeos-harness
