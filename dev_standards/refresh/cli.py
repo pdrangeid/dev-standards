@@ -1,4 +1,4 @@
-"""``dev-standards refresh`` commands: check every managed folder, write nothing."""
+"""``dev-standards refresh`` commands: check every managed folder, and refresh it."""
 
 import logging
 from pathlib import Path
@@ -13,12 +13,15 @@ from dev_standards.workspace.generate import library_dir
 from dev_standards.workspace.models import WorkspaceError
 
 from .check import check_targets
-from .managed import ManagedError, load_managed, managed_path
+from .managed import ManagedError, ManagedList, load_managed, managed_path
 from .models import Outcome, RefreshReport, TargetResult
+from .run import refresh_targets
 
 logger = logging.getLogger(__name__)
 console = Console()
-refresh_app = typer.Typer(help="Check every folder in the managed list.")
+refresh_app = typer.Typer(
+    help="Check every folder in the managed list, and refresh it."
+)
 
 _MANAGED = typer.Option(
     None,
@@ -35,7 +38,7 @@ _DEBUG = typer.Option(False, "--debug", help="Enable debug logging.")
 
 @refresh_app.callback()
 def refresh_callback() -> None:
-    """Keep ``check`` a sub-command of ``refresh``."""
+    """Keep ``check`` and ``run`` sub-commands of ``refresh``."""
 
 
 def _cannot_start(e: Exception) -> "typer.Exit":
@@ -58,16 +61,19 @@ def _log_result(result: TargetResult) -> None:
         logger.info(message)
 
 
-def _report(report: RefreshReport) -> None:
-    """Print the table and the changes, and log every target plus the summary."""
+def _not_ready(report: RefreshReport) -> str:
+    """The message shown when the dev-standards checkout cannot serve a refresh."""
+    return (
+        "The dev-standards checkout is not ready for a refresh: "
+        f"{report.standards_problem}"
+    )
+
+
+def _print_report(report: RefreshReport, title: str = "Refresh check") -> None:
+    """Print the warning, the table and the changes; log nothing."""
     if report.standards_problem:
-        message = (
-            "The dev-standards checkout is not ready for a refresh: "
-            f"{report.standards_problem}"
-        )
-        logger.warning(message)
-        console.print(Text(message, style="yellow"))
-    table = Table(title="Refresh check")
+        console.print(Text(_not_ready(report), style="yellow"))
+    table = Table(title=title)
     table.add_column("Target")
     table.add_column("Kind")
     table.add_column("Outcome")
@@ -88,15 +94,31 @@ def _report(report: RefreshReport) -> None:
                 f"  {result.name}: {change.path} ({change.kind})", markup=False
             )
             console.print(f"      {change.cause}", markup=False)
+
+
+def _log_report(report: RefreshReport, action: str) -> None:
+    """Log every target and the one summary line of a finished run."""
     for result in report.results:
         _log_result(result)
     counts = report.counts()
     logger.info(
-        f"SUMMARY action=refresh-check targets={len(report.results)} "
+        f"SUMMARY action={action} targets={len(report.results)} "
         f"current={counts['current']} stale={counts['stale']} "
         f"updated={counts['updated']} review_required={counts['review_required']} "
         f"skipped={counts['skipped']} failed={counts['failed']}"
     )
+
+
+def _load(
+    managed: Path | None, standards_dir: Path | None
+) -> tuple[ManagedList, Path]:
+    """The managed list and the standards folder; problems become exit code 2."""
+    try:
+        library = library_dir(standards_dir)
+        managed_list = load_managed(managed_path(managed))
+    except (WorkspaceError, ManagedError) as e:
+        raise _cannot_start(e) from e
+    return managed_list, library
 
 
 @refresh_app.command("check")
@@ -107,11 +129,53 @@ def check(
 ) -> None:
     """Check every folder in the managed list; write nothing."""
     configure_logging(debug)
-    try:
-        library = library_dir(standards_dir)
-        managed_list = load_managed(managed_path(managed))
-    except (WorkspaceError, ManagedError) as e:
-        raise _cannot_start(e) from e
+    managed_list, library = _load(managed, standards_dir)
     report = check_targets(managed_list, library)
-    _report(report)
+    if report.standards_problem:
+        logger.warning(_not_ready(report))
+    _print_report(report)
+    _log_report(report, "refresh-check")
+    raise typer.Exit(report.exit_code)
+
+
+@refresh_app.command("run")
+def run(
+    managed: Path | None = _MANAGED,
+    standards_dir: Path | None = _STANDARDS_DIR,
+    dry_run: bool = typer.Option(
+        False, "--dry-run", help="Check and print the plan; write nothing."
+    ),
+    yes: bool = typer.Option(
+        False, "--yes", help="Do not ask; refresh the stale folders."
+    ),
+    debug: bool = _DEBUG,
+) -> None:
+    """Refresh the stale folders: write, commit, and push the repos."""
+    configure_logging(debug)
+    managed_list, library = _load(managed, standards_dir)
+    report = check_targets(managed_list, library)
+    if report.standards_problem:
+        logger.warning(_not_ready(report))
+        _print_report(report)
+        raise typer.Exit(2)
+    _print_report(report)
+    if dry_run:
+        console.print("Dry run: nothing was written.")
+        _log_report(report, "refresh-run")
+        raise typer.Exit(report.exit_code)
+    stale = [r for r in report.results if r.outcome is Outcome.STALE]
+    if not stale:
+        _log_report(report, "refresh-run")
+        raise typer.Exit(report.exit_code)
+    if not yes and not typer.confirm(
+        f"Refresh {len(stale)} folder(s), commit, and push the repos?"
+    ):
+        console.print("Nothing was written.")
+        raise typer.Exit(1)
+    report = refresh_targets(managed_list, library)
+    _print_report(report, title="Refresh run")
+    for result in report.results:
+        if result.commit:
+            console.print(f"  {result.name}: {result.commit[:7]}")
+    _log_report(report, "refresh-run")
     raise typer.Exit(report.exit_code)

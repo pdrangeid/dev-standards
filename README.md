@@ -506,6 +506,25 @@ updated or disabled; a plain `SUMMARY action=refresh-check …` log line accompa
 
 ---
 
+## Refresh Run
+
+`dev-standards refresh run` takes the same managed list and acts on it: it first prints the
+`refresh check` plan, then refreshes every `STALE` target — writing the generated files,
+committing them with `chore: refresh generated standards`, and pushing a repo's `develop` to
+`origin`. Every other target is only reported. It asks before writing unless `--yes` is given;
+`--dry-run` prints the plan and writes nothing.
+
+What it never does: write to a target that is not `STALE`, commit a file the refresh did not
+write (git-ignored files, such as the `agy` adapter's, stay out), push a workspace, push any
+branch but `develop`, or force, stash, reset, switch, checkout, restore, clean, pull or fetch
+anything. A target that fails mid-way is reported `FAILED` with what was already done — a
+commit that exists but was not pushed is kept — and the run goes on; nothing is undone or
+retried, and the next run skips such a folder with a reason. Exit code is 2 when the run cannot
+start or the dev-standards checkout is not ready; a plain `SUMMARY action=refresh-run …` log
+line accompanies the result.
+
+---
+
 ## Session Files and `session-lint`
 
 Every `.session/YYYY-MM-DD-topic.md` file carries YAML frontmatter (`schema_version: 1`, `id`,
