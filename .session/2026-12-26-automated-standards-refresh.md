@@ -154,7 +154,7 @@ runs:
     summary: >-
       Rechecked F1-F6. Built refresh check, run and report (Instructions 1-7) in three delegated
       tasks, reviewed and corrected them, and rehearsed a refresh on scratch copies of ten repos.
-      The rollout (Instructions 8-12) waits for Paul.
+      Registered 12 repos and pushed their first reviewed generate (Instructions 8 and 9).
     commits: []
 outcome: null
 decisions:
@@ -362,6 +362,17 @@ findings:
       Review of the delegated code found faults that its tests missed, all fixed with a test where
       it matters: a NotReady after the plan crashed the command, a commit took in files that someone
       else had staged, and an error with square brackets lost its text.
+  - id: F12
+    kind: confirmation
+    text: >-
+      The first generate of the 12 registered repos was identical to the reviewed preview, changed
+      only AGENTS.md and the manifest, and is on origin/develop. refresh check then gave 12 CURRENT.
+  - id: F13
+    kind: drift
+    text: >-
+      repo_updates is disabled in the live crontab and in schedule/crontab.tmpl. The hostops load jobs
+      still need their ~/develop checkouts on develop, clean and level, and nothing restores that at
+      night any more. C10 has lost its subject.
 checks:
   - id: C1
     text: One command checks every enabled target, reports an outcome for each and writes to none
