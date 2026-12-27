@@ -503,6 +503,7 @@ tree, not level with `origin/develop`, …) or `FAILED`. The dev-standards check
 standards is checked last, so a later writing command can commit to it without moving the
 standards under the other targets mid-run. Exit code is 1 unless every target is current,
 updated or disabled; a plain `SUMMARY action=refresh-check …` log line accompanies the table.
+The result is stored for `refresh report` (see below); nothing else is written.
 
 ---
 
@@ -521,7 +522,25 @@ anything. A target that fails mid-way is reported `FAILED` with what was already
 commit that exists but was not pushed is kept — and the run goes on; nothing is undone or
 retried, and the next run skips such a folder with a reason. Exit code is 2 when the run cannot
 start or the dev-standards checkout is not ready; a plain `SUMMARY action=refresh-run …` log
-line accompanies the result.
+line accompanies the result. The final report is stored for `refresh report`, even when
+nothing was stale.
+
+---
+
+## Refresh Report
+
+`dev-standards refresh check` and `refresh run` store the last result of each in a
+machine-local `refresh-report.json`, in the folder of the managed list that was used (never
+inside a target): the last check, the last run, and per target when it was last seen and last
+up to date. A file that cannot be read or is invalid is kept aside as
+`refresh-report.json.bad` and the next save starts over.
+
+`dev-standards refresh report` shows it: the last table of each command plus one line per
+target with its last up-to-date time. `--format json` prints the stored file itself, so it can
+be piped. It looks at no target and not at the managed list itself, only at the stored file,
+so it also works when the list is broken or gone. Exit code is 2 when no refresh has been
+recorded yet or the file is unreadable; a plain `SUMMARY action=refresh-report …` log line
+accompanies the text output.
 
 ---
 
