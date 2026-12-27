@@ -115,7 +115,7 @@ def _report_gaps(ws: Workspace | RepoTarget, agents: Sequence[str]) -> int:
     return len(gaps)
 
 
-def _compile(
+def compile_target(
     path: Path, agents: Sequence[str] | None, standards_dir: Path | None
 ) -> tuple[Workspace | RepoTarget, Path, list[str], dict[str, Desired]]:
     """Load, plan and validate; writes nothing."""
@@ -142,7 +142,7 @@ def run_generate(
 ) -> None:
     """Write every generated file that differs; exit 1 on an error or size failure."""
     try:
-        ws, root, selected, plan = _compile(path, agents, standards_dir)
+        ws, root, selected, plan = compile_target(path, agents, standards_dir)
         changed = apply_plan(root, plan)
     except WorkspaceError as e:
         raise fail(e) from e
@@ -172,7 +172,7 @@ def run_check(
 ) -> None:
     """Report drift and exit 1 if there is any. Never writes."""
     try:
-        ws, root, selected, plan = _compile(path, agents, standards_dir)
+        ws, root, selected, plan = compile_target(path, agents, standards_dir)
         drift = diff_plan(root, plan)
     except WorkspaceError as e:
         raise fail(e) from e

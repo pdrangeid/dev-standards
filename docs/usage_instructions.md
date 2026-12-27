@@ -29,6 +29,7 @@ dev-standards generate ~/workspaces/my-effort --check --debug
 | `dev-standards registry refresh` | `--hub`, `--llm-cmd`, `--force`, `--debug` | Regenerate every linked repo (skipping unchanged), then the rollup; exits 1 if any repo failed |
 | `dev-standards registry rollup` | `--hub`, `--debug` | Rebuild the hub's `registry.yaml` from the linked files |
 | `dev-standards registry check` | `--hub`, `--debug` | Validate every hub file against the schema and report rollup drift; exits 1 on problems |
+| `dev-standards refresh check` | `--managed`, `--standards-dir`, `--debug` | Check every folder in the managed list (`managed.yaml` in the hub, `--managed` overrides) against the standards; writes nothing. Per target: `CURRENT`, `STALE`, `REVIEW_REQUIRED`, `SKIPPED` or `FAILED` with a reason; the dev-standards checkout is checked last. Exits 1 unless every target is current, updated or disabled; exits 2 if the run cannot start |
 | `session-lint <path>...` | `--strict`, `--format text\|json`, `--debug` | Validate session files (frontmatter + `## Ledger`); directories recurse `*.md`, skipping `_template.md`, `specs/`, `archive/`; exits 1 on any error |
 | `session-schema export` | `--out` (default `schemas/`), `--debug` | Write `session-header.v1.schema.json` / `session-ledger.v1.schema.json` from the Pydantic models |
 
@@ -36,13 +37,14 @@ dev-standards generate ~/workspaces/my-effort --check --debug
 `standards/` folder of an editable install, or from `--standards-dir` /
 `$DEV_STANDARDS_DIR`. The registry LLM command is `--llm-cmd` /
 `$DEV_STANDARDS_REGISTRY_LLM_CMD` (default `claude -p`); the hub is `--hub` /
-`$DEV_STANDARDS_REGISTRY_HUB` (default `~/.repository_registry`). `project new` reads the
+`$DEV_STANDARDS_REGISTRY_HUB` (default `~/.repository_registry`). `refresh check` reads its
+managed list from `--managed` / `managed.yaml` in the hub. `project new` reads the
 GitHub owner from `--owner` / `$DEV_STANDARDS_GITHUB_OWNER` (default: `gh`'s login) and the
 scripts it runs from `$DEV_STANDARDS_SCRIPTS_DIR` (default: the checkout's `scripts/`).
 From another repo, run the linter without installing:
 `uvx --from git+https://github.com/pdrangeid/dev-standards@develop session-lint .session/`
 (or `uvx --from ~/develop/dev-standards ...` for a local checkout).
-See `README.md` (`## Bootstrapping a New Project`, `## Standards in a Repo`, `## Multi-Repo Workspaces`, `## Repo Registry`, `## Session Files and session-lint`) for the workflows, and
+See `README.md` (`## Bootstrapping a New Project`, `## Standards in a Repo`, `## Multi-Repo Workspaces`, `## Repo Registry`, `## Refresh Check`, `## Session Files and session-lint`) for the workflows, and
 `docs/registry-schema.md` for the registry file contract.
 
 ## Configuration

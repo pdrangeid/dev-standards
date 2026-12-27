@@ -121,6 +121,12 @@ class ClaudeAdapter:
             return not ws.is_repo
         return rel not in (SETTINGS, SETTINGS_LOCAL)
 
+    def merges(self, rel: str, ws: "Workspace") -> bool:
+        """Both settings files merge; a repo's CLAUDE.md keeps its own text."""
+        if rel == "CLAUDE.md":
+            return ws.is_repo
+        return rel in (SETTINGS, SETTINGS_LOCAL)
+
     def release(self, rel: str, current: str, ws: "Workspace") -> str | None:
         """Drop our keys; hand-written CLAUDE.md text and other settings stay."""
         if rel == "CLAUDE.md":
