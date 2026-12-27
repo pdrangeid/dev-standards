@@ -80,3 +80,10 @@ def test_a_broken_report_file_is_exit_code_2(world):
     assert run(world, "report").exit_code == 2
     assert run(world, "report", "--format", "json").exit_code == 2
     assert report_path(world.managed).read_text() == "{"
+
+
+def test_an_error_with_square_brackets_is_shown_whole(world):
+    report_path(world.managed).write_text('{"schema_version": 1, "extra": 1}')
+    result = run(world, "report")
+    assert result.exit_code == 2
+    assert "[type=extra_forbidden" in " ".join(result.output.split())

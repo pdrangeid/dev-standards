@@ -47,8 +47,14 @@ def refresh_callback() -> None:
 def _cannot_start(e: Exception) -> "typer.Exit":
     """Report why the run could not start and return the exit to raise."""
     logger.error(str(e))
-    console.print(f"[bold red]❌ {e}[/bold red]")
+    # Text, not markup: a validation error quotes its input in square brackets.
+    console.print(Text(f"❌ {e}", style="bold red"))
     return typer.Exit(2)
+
+
+def _local(when: datetime) -> str:
+    """``when`` in this machine's time zone, to the second."""
+    return when.astimezone().isoformat(" ", "seconds")
 
 
 def _log_result(result: TargetResult) -> None:
@@ -224,21 +230,19 @@ def report(
     try:
         store = load_store(path)
     except StoreError as e:
-        logger.error(str(e))
-        console.print(f"[bold red]❌ {e}[/bold red]")
-        raise typer.Exit(2) from e
+        raise _cannot_start(e) from e
     if store is None:
         console.print(f"No refresh has been recorded yet ({path}).")
         raise typer.Exit(2)
     if fmt == "json":
-        typer.echo(path.read_text())
+        typer.echo(path.read_text(), nl=False)
         return
     for title, stored in (
         ("Last check", store.last_check),
         ("Last run", store.last_run),
     ):
         if stored is not None:
-            _print_report(stored.report, title=f"{title}: {stored.finished_at}")
+            _print_report(stored.report, title=f"{title}: {_local(stored.finished_at)}")
     names = {
         result.path: result.name
         for stored in (store.last_check, store.last_run)
@@ -253,7 +257,7 @@ def report(
             console.print(f"{name}: never seen up to date", markup=False)
         else:
             console.print(
-                f"{name}: last up to date {history.last_current}", markup=False
+                f"{name}: last up to date {_local(history.last_current)}", markup=False
             )
     logger.info(
         f"SUMMARY action=refresh-report targets={len(store.targets)} "
