@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-26-automated-standards-refresh
 title: Automated dev-standards refresh across registered repositories
-status: draft
+status: active
 status_reason: null
 created: 2026-12-26
 repos:
@@ -148,7 +148,11 @@ machine-local report (D8).
 ## Ledger
 
 ```yaml session-ledger
-runs: []
+runs:
+  - date: 2026-12-27
+    surface: claude-code-cli@cranston-llm
+    summary: In progress. Rechecked F1-F6 and started the refresh engine.
+    commits: []
 outcome: null
 decisions:
   - id: D1
@@ -229,6 +233,25 @@ decisions:
       writes the specs and tests and reviews the diffs.
     status: accepted
     origin: user
+  - id: D14
+    text: >-
+      "Level with origin/develop" is tested with git ls-remote, not after a fetch. It gives the same
+      answer, and check then writes nothing to a target, not even in .git.
+    status: proposed
+    origin: agent
+  - id: D15
+    text: >-
+      refresh check only warns when the dev-standards checkout is not on develop, clean and level.
+      refresh run stops. check writes nothing, so it stays usable from a feature branch.
+    status: proposed
+    origin: agent
+  - id: D16
+    text: >-
+      Drift in a file without a recorded hash is REVIEW_REQUIRED, except in files whose render keeps
+      the user's part (.gitignore, the settings files, a repo's CLAUDE.md, the VS Code files). With a
+      version 1 manifest or none, any drift is REVIEW_REQUIRED.
+    status: proposed
+    origin: agent
 questions:
   - id: Q1
     text: >-
@@ -286,6 +309,18 @@ findings:
     text: >-
       On 2026-12-26 llm-stack has 5 unpushed develop commits, and lifeos-ingestor and
       lifeos-jobwatch have dirty trees. D9 would skip all three.
+  - id: F7
+    kind: confirmation
+    text: >-
+      On 2026-12-27 F1, F2, F4, F5 and F6 still hold: 15 repos with drift and 3 failing, 1 workspace
+      current, 6 with drift and 1 failing, and every manifest is version 1 or absent. The cause named
+      in F3 is fixed by manifest version 2 (Instruction 2, merged to develop in 6e1b145).
+  - id: F8
+    kind: drift
+    text: >-
+      The repo_updates line in the live crontab is commented out on 2026-12-27, but not in
+      schedule/crontab.tmpl of lifeos-hostops. It still ran at 23:00 on 2026-12-26. Who changed it and
+      why is not known. The next install.sh would switch it on again. Matters for Q2 and C10.
 checks:
   - id: C1
     text: One command checks every enabled target, reports an outcome for each and writes to none
