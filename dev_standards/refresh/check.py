@@ -1,6 +1,6 @@
-"""``dev-standards refresh check``: one read-only outcome per managed target.
+"""One read-only outcome per managed target, shared by ``refresh check`` and ``run``.
 
-Each target gets an outcome and a reason; nothing is written. The dev-standards
+Each target gets an outcome and a reason; checking writes nothing. The dev-standards
 checkout that holds the standards goes last, because a later command commits to
 it, which would move the standards under the other targets.
 """
@@ -9,6 +9,7 @@ import logging
 from pathlib import Path
 
 from dev_standards.adapters import ADAPTERS
+from dev_standards.adapters.models import Desired
 from dev_standards.standards.render import FAIL_BYTES, size_status
 from dev_standards.workspace.generate import compile_target, kind
 from dev_standards.workspace.manifest import Manifest, load_manifest
@@ -45,21 +46,33 @@ def _preserves_user(rel: str, ws: Workspace | RepoTarget) -> bool:
     return adapter is not None and ADAPTERS[adapter].merges(rel, ws)
 
 
+def checkout_state(library: Path) -> tuple[Path | None, str | None]:
+    """The dev-standards checkout and why a refresh may not use it, or None."""
+    checkout = top_folder(library)
+    if checkout is None:
+        return None, "not in a git repository"
+    try:
+        return checkout, ineligible(checkout, is_repo=True)
+    except GitError as e:
+        return checkout, str(e)
+
+
+def ordered_targets(
+    managed: ManagedList, checkout: Path | None
+) -> list[ManagedTarget]:
+    """The targets in the order both commands work them: the checkout last."""
+    targets = list(managed.targets)
+    if checkout is not None:
+        targets.sort(key=lambda t: t.path == checkout)
+    return targets
+
+
 def check_targets(managed: ManagedList, library: Path) -> RefreshReport:
     """Check every target of the managed list against the standards; write nothing."""
     library = Path(library)
-    checkout = top_folder(library)
-    problem: str | None
-    if checkout is None:
-        problem = "not in a git repository"
-    else:
-        try:
-            problem = ineligible(checkout, is_repo=True)
-        except GitError as e:
-            problem = str(e)
-    results = [_check_target(target, library) for target in managed.targets]
-    if checkout is not None:
-        results.sort(key=lambda r: Path(r.path) == checkout)
+    checkout, problem = checkout_state(library)
+    ordered = ordered_targets(managed, checkout)
+    results = [check_target(target, library) for target in ordered]
     return RefreshReport(
         action="check",
         standards_revision=revision(checkout) if checkout else None,
@@ -68,57 +81,78 @@ def check_targets(managed: ManagedList, library: Path) -> RefreshReport:
     )
 
 
-def _check_target(target: ManagedTarget, library: Path) -> TargetResult:
+def check_target(target: ManagedTarget, library: Path) -> TargetResult:
     """One target's outcome; never raises, so one bad target cannot stop the run."""
+    return assess_target(target, library)[0]
+
+
+def assess_target(
+    target: ManagedTarget, library: Path
+) -> tuple[TargetResult, dict[str, Desired] | None]:
+    """One target's outcome and the plan behind it; never raises."""
     path = target.path
     if not target.enabled:
-        return TargetResult(
-            path=str(path),
-            name=path.name,
-            outcome=Outcome.SKIPPED,
-            reason="disabled in the managed list",
-            enabled=False,
+        return (
+            TargetResult(
+                path=str(path),
+                name=path.name,
+                outcome=Outcome.SKIPPED,
+                reason="disabled in the managed list",
+                enabled=False,
+            ),
+            None,
         )
     if not path.exists():
-        return TargetResult(
-            path=str(path),
-            name=path.name,
-            outcome=Outcome.SKIPPED,
-            reason="folder not found",
+        return (
+            TargetResult(
+                path=str(path),
+                name=path.name,
+                outcome=Outcome.SKIPPED,
+                reason="folder not found",
+            ),
+            None,
         )
     try:
         ws = load_target(path)
     except Exception as e:
-        return _failed(path, path.name, e)
+        return _failed(path, path.name, e), None
     try:
         return _inspect(path, ws, library)
     except Exception as e:
-        return _failed(path, ws.name, e)
+        return _failed(path, ws.name, e), None
 
 
-def _inspect(path: Path, ws: Workspace | RepoTarget, library: Path) -> TargetResult:
+def _inspect(
+    path: Path, ws: Workspace | RepoTarget, library: Path
+) -> tuple[TargetResult, dict[str, Desired] | None]:
     """Eligibility, plan, size and drift for one loaded target."""
     reason = ineligible(path, is_repo=ws.is_repo)
     if reason:
-        return TargetResult(
-            path=str(path),
-            name=ws.name,
-            kind=kind(ws),
-            outcome=Outcome.SKIPPED,
-            reason=reason,
+        return (
+            TargetResult(
+                path=str(path),
+                name=ws.name,
+                kind=kind(ws),
+                outcome=Outcome.SKIPPED,
+                reason=reason,
+            ),
+            None,
         )
     _, root, _, plan = compile_target(path, None, library)
     size, status = size_status(str(plan["AGENTS.md"]))
     if status == "fail":
-        return TargetResult(
-            path=str(path),
-            name=ws.name,
-            kind=kind(ws),
-            outcome=Outcome.FAILED,
-            reason=(
-                f"AGENTS.md is {size:,} bytes (limit {FAIL_BYTES:,}); move "
-                "hand-written text to docs/ and link to it"
+        return (
+            TargetResult(
+                path=str(path),
+                name=ws.name,
+                kind=kind(ws),
+                outcome=Outcome.FAILED,
+                reason=(
+                    f"AGENTS.md is {size:,} bytes (limit {FAIL_BYTES:,}); move "
+                    "hand-written text to docs/ and link to it"
+                ),
             ),
+            None,
         )
     drift = diff_plan(root, plan)
     changes: list[Change] = []
@@ -147,13 +181,16 @@ def _inspect(path: Path, ws: Workspace | RepoTarget, library: Path) -> TargetRes
         outcome, reason = Outcome.REVIEW_REQUIRED, "; ".join(reviews)
     else:
         outcome, reason = Outcome.STALE, f"{len(drift)} file(s) to refresh"
-    return TargetResult(
-        path=str(path),
-        name=ws.name,
-        kind=kind(ws),
-        outcome=outcome,
-        reason=reason,
-        changes=changes,
+    return (
+        TargetResult(
+            path=str(path),
+            name=ws.name,
+            kind=kind(ws),
+            outcome=outcome,
+            reason=reason,
+            changes=changes,
+        ),
+        plan,
     )
 
 

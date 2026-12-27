@@ -117,9 +117,10 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `registry/cli.py` | `registry generate/add/refresh/rollup/check` | `refresh` continues past per-repo failures, exits 1 on any |
 | `refresh/managed.py` | The managed list | `managed.yaml` in the hub (`--managed` overrides): `schema_version: 1`, one or more absolute target paths, `enabled` flag; unknown keys rejected; duplicates and relative paths refused |
 | `refresh/git_state.py` | Read-only git eligibility | `--no-optional-locks`, no inherited `GIT_*` repo pointers, no prompts; top folder, branch, dirty tree, `origin/develop` via `ls-remote` (never fetches); `GitError` on failure |
-| `refresh/check.py` | `refresh check` logic | Per target: eligibility, plan, size budget, drift; a file needing a person makes the target `REVIEW_REQUIRED`; the dev-standards checkout sorts last; nothing is written |
-| `refresh/models.py` | Report schema | `Outcome` enum, `Change`, `TargetResult`, `RefreshReport` with `counts()` and `exit_code` (0 iff every target is current, updated or disabled) |
-| `refresh/cli.py` | `refresh check` | Rich table plus per-change listing; plain `SUMMARY action=refresh-check …` log line; exit 2 when the run cannot start |
+| `refresh/check.py` | `refresh check` logic, shared with `refresh run` | Per target: eligibility, plan, size budget, drift; a file needing a person makes the target `REVIEW_REQUIRED`; the dev-standards checkout sorts last; nothing is written |
+| `refresh/run.py` | `refresh run` engine | Checks each target right before writing it; `apply_plan`, then stages the changed paths git tracks (`check-ignore` filters the `agy` files), commits `chore: refresh generated standards`, pushes a repo's `develop` only; a failure is `FAILED` with the commit kept, never undone or retried; `NotReady` when the checkout is not ready |
+| `refresh/models.py` | Report schema | `Outcome` enum, `Change`, `TargetResult` (with `commit` and `pushed`), `RefreshReport` with `counts()` and `exit_code` (0 iff every target is current, updated or disabled) |
+| `refresh/cli.py` | `refresh check` and `refresh run` | Rich table plus per-change listing; plain `SUMMARY action=refresh-check …` / `action=refresh-run …` log line; `run` asks first unless `--yes`, `--dry-run` writes nothing; exit 2 when the run cannot start or the checkout is not ready |
 | `session_schema/models.py` | Session-file schema (source of truth) | Pydantic `SessionHeader` / `SessionLedger`; `extra="forbid"`; cross-field rules as model validators |
 | `session_schema/parse.py` | Locate frontmatter + ledger | Fence-aware line scan (quoted examples ignored), then `yaml.safe_load`; `yaml.compose` for error line numbers |
 | `session_schema/lint.py` | `validate_session` | Model errors + filename/id, ledger placement, status-vs-ledger rules, legacy warnings |
@@ -136,7 +137,7 @@ dev-standards/
 │   ├── workspace/           # models, registry (consumer), manifest, render, generate, migrate, cli
 │   ├── conformance/         # models, checks, cli (`validate`)
 │   ├── registry/            # models, generate, hub, cli (the producer side)
-│   ├── refresh/             # managed, git_state, check, models, cli (`refresh check`)
+│   ├── refresh/             # managed, git_state, check, run, models, cli (`refresh check` / `run`)
 │   ├── standards/           # models, library, render, cli (canonical standards)
 │   ├── project/             # cli, steps, ops_scaffold, yaml_edit (`project new`)
 │   └── session_schema/      # models, parse, lint, export, cli

@@ -37,6 +37,8 @@ class TargetResult(BaseModel):
     reason: str = ""
     enabled: bool = True
     changes: list[Change] = Field(default_factory=list)
+    commit: str | None = None  # full id of the commit this refresh made
+    pushed: bool = False
 
 
 class RefreshReport(BaseModel):
