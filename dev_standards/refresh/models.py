@@ -1,12 +1,12 @@
 """Pydantic models for the refresh report; a later command stores them as JSON."""
 
-from enum import Enum
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, Field
 
 
-class Outcome(str, Enum):
+class Outcome(StrEnum):
     """What became of one target; ``UPDATED`` belongs to the writing command."""
 
     CURRENT = "CURRENT"

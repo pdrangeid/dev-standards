@@ -123,23 +123,26 @@ def _inspect(path: Path, ws: Workspace | RepoTarget, library: Path) -> TargetRes
     drift = diff_plan(root, plan)
     changes: list[Change] = []
     reviews: list[str] = []
-    if drift:
-        old = load_manifest(root)
-        for d in drift:
-            review = review_reason(d, ws, old)
-            changes.append(
-                Change(
-                    path=d.path,
-                    kind=d.kind,
-                    cause=d.cause,
-                    hand_edited=d.hand_edited,
-                    review=review,
-                )
+    old = load_manifest(root)
+    for d in drift:
+        review = review_reason(d, ws, old)
+        changes.append(
+            Change(
+                path=d.path,
+                kind=d.kind,
+                cause=d.cause,
+                hand_edited=d.hand_edited,
+                review=review,
             )
-            if review:
-                reviews.append(f"{d.path}: {review}")
+        )
+        if review:
+            reviews.append(f"{d.path}: {review}")
     if not drift:
         outcome, reason = Outcome.CURRENT, ""
+    elif old is None or old.version == 1:
+        # The reason is the same for every file, so say it once.
+        outcome = Outcome.REVIEW_REQUIRED
+        reason = f"{changes[0].review} ({len(changes)} file(s) differ)"
     elif reviews:
         outcome, reason = Outcome.REVIEW_REQUIRED, "; ".join(reviews)
     else:
