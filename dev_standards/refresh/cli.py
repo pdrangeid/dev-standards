@@ -1,7 +1,9 @@
 """``dev-standards refresh`` commands: check every managed folder, and refresh it."""
 
 import logging
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Literal
 
 import typer
 from rich.console import Console
@@ -16,6 +18,7 @@ from .check import check_targets
 from .managed import ManagedError, ManagedList, load_managed, managed_path
 from .models import Outcome, RefreshReport, TargetResult
 from .run import NotReady, refresh_targets
+from .store import StoreError, load_store, report_path, save
 
 logger = logging.getLogger(__name__)
 console = Console()
@@ -116,19 +119,36 @@ def _load(managed: Path | None, standards_dir: Path | None) -> tuple[ManagedList
     return managed_list, library
 
 
+def _store(
+    path: Path,
+    report: RefreshReport,
+    started_at: datetime,
+    finished_at: datetime,
+) -> None:
+    """Store one report for ``refresh report``; a failure only warns."""
+    try:
+        save(path, report, started_at, finished_at)
+    except StoreError as e:
+        logger.warning(f"Could not store the refresh report: {e}")
+
+
 @refresh_app.command("check")
 def check(
     managed: Path | None = _MANAGED,
     standards_dir: Path | None = _STANDARDS_DIR,
     debug: bool = _DEBUG,
 ) -> None:
-    """Check every folder in the managed list; write nothing."""
+    """Check every folder in the managed list; write nothing to the targets."""
     configure_logging(debug)
     managed_list, library = _load(managed, standards_dir)
+    store_path = report_path(managed_path(managed))
+    started_at = datetime.now(UTC)
     report = check_targets(managed_list, library)
+    finished_at = datetime.now(UTC)
     if report.standards_problem:
         logger.warning(_not_ready(report.standards_problem))
     _print_report(report)
+    _store(store_path, report, started_at, finished_at)
     _log_report(report, "refresh-check")
     raise typer.Exit(report.exit_code)
 
@@ -148,6 +168,8 @@ def run(
     """Refresh the stale folders: write, commit, and push the repos."""
     configure_logging(debug)
     managed_list, library = _load(managed, standards_dir)
+    store_path = report_path(managed_path(managed))
+    started_at = datetime.now(UTC)
     report = check_targets(managed_list, library)
     if report.standards_problem:
         logger.warning(_not_ready(report.standards_problem))
@@ -160,6 +182,12 @@ def run(
         raise typer.Exit(report.exit_code)
     stale = [r for r in report.results if r.outcome is Outcome.STALE]
     if not stale:
+        _store(
+            store_path,
+            report.model_copy(update={"action": "run"}),
+            started_at,
+            datetime.now(UTC),
+        )
         _log_report(report, "refresh-run")
         raise typer.Exit(report.exit_code)
     if not yes and not typer.confirm(
@@ -173,9 +201,61 @@ def run(
         logger.error(_not_ready(e))
         console.print(Text(_not_ready(e), style="bold red"))
         raise typer.Exit(2) from e
+    _store(store_path, report, started_at, datetime.now(UTC))
     _print_report(report, title="Refresh run")
     for result in report.results:
         if result.commit:
             console.print(f"  {result.name}: {result.commit[:7]}")
     _log_report(report, "refresh-run")
     raise typer.Exit(report.exit_code)
+
+
+@refresh_app.command("report")
+def report(
+    managed: Path | None = _MANAGED,
+    fmt: Literal["text", "json"] = typer.Option(
+        "text", "--format", help="Output: a text summary or the stored JSON."
+    ),
+    debug: bool = _DEBUG,
+) -> None:
+    """Show the stored result of the last refresh check and run."""
+    configure_logging(debug)
+    path = report_path(managed_path(managed))
+    try:
+        store = load_store(path)
+    except StoreError as e:
+        logger.error(str(e))
+        console.print(f"[bold red]❌ {e}[/bold red]")
+        raise typer.Exit(2) from e
+    if store is None:
+        console.print(f"No refresh has been recorded yet ({path}).")
+        raise typer.Exit(2)
+    if fmt == "json":
+        typer.echo(path.read_text())
+        return
+    for title, stored in (
+        ("Last check", store.last_check),
+        ("Last run", store.last_run),
+    ):
+        if stored is not None:
+            _print_report(stored.report, title=f"{title}: {stored.finished_at}")
+    names = {
+        result.path: result.name
+        for stored in (store.last_check, store.last_run)
+        if stored is not None
+        for result in stored.report.results
+    }
+    never = 0
+    for target, history in store.targets.items():
+        name = names.get(target, target)
+        if history.last_current is None:
+            never += 1
+            console.print(f"{name}: never seen up to date", markup=False)
+        else:
+            console.print(
+                f"{name}: last up to date {history.last_current}", markup=False
+            )
+    logger.info(
+        f"SUMMARY action=refresh-report targets={len(store.targets)} "
+        f"never_current={never}"
+    )
