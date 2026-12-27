@@ -373,6 +373,12 @@ findings:
       repo_updates is disabled in the live crontab and in schedule/crontab.tmpl. The hostops load jobs
       still need their ~/develop checkouts on develop, clean and level, and nothing restores that at
       night any more. C10 has lost its subject.
+  - id: F14
+    kind: confirmation
+    text: >-
+      The report-only job standards_refresh_check is built in lifeos-hostops on
+      feature/standards-refresh-check, with a test, and ran in a cron-like environment. It is not
+      installed yet. lifeos-jobwatch does not know the job until it is added to its config.
 checks:
   - id: C1
     text: One command checks every enabled target, reports an outcome for each and writes to none
