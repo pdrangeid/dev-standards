@@ -2,7 +2,10 @@
 
 import pytest
 import yaml
+from typer.testing import CliRunner
 
+from dev_standards.main import app
+from dev_standards.refresh import cli as cli_module
 from dev_standards.refresh import run as run_module
 from dev_standards.refresh.managed import load_managed
 from dev_standards.refresh.models import Outcome
@@ -125,3 +128,40 @@ def test_other_branches_and_tags_are_not_pushed(world):
     assert refresh(world, repo)["a"].pushed is True
     refs = git(world.remote(repo), "for-each-ref", "--format=%(refname)")
     assert refs == "refs/heads/develop"
+
+
+def test_a_file_staged_in_the_meantime_stays_out_of_the_commit(world, monkeypatch):
+    repo = world.repo("a")
+    world.change_standard()
+    real = run_module.apply_plan
+
+    def apply_then_stage(root, plan):
+        changed = real(root, plan)
+        (root / "mine.txt").write_text("mine")
+        git(root, "add", "mine.txt")
+        return changed
+
+    monkeypatch.setattr(run_module, "apply_plan", apply_then_stage)
+    result = refresh(world, repo)["a"]
+    assert result.reason == "2 file(s) refreshed and pushed"
+    assert git(repo, "status", "--porcelain") == "A  mine.txt"
+
+
+def test_dev_standards_changing_after_the_plan_is_exit_code_2(world, monkeypatch):
+    repo = world.repo("a")
+    world.change_standard()
+    world.register(repo)
+    real = cli_module.check_targets
+
+    def check_then_edit(managed, library):
+        report = real(managed, library)
+        (world.standards / "wip.txt").write_text("x")
+        return report
+
+    monkeypatch.setattr(cli_module, "check_targets", check_then_edit)
+    before = snapshot(repo)
+    args = ["refresh", "run", "--yes", "--managed", str(world.managed)]
+    result = CliRunner().invoke(app, [*args, "--standards-dir", str(world.library)])
+    assert result.exit_code == 2
+    assert "not ready for a refresh" in result.output
+    assert snapshot(repo) == before

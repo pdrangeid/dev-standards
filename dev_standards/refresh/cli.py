@@ -15,7 +15,7 @@ from dev_standards.workspace.models import WorkspaceError
 from .check import check_targets
 from .managed import ManagedError, ManagedList, load_managed, managed_path
 from .models import Outcome, RefreshReport, TargetResult
-from .run import refresh_targets
+from .run import NotReady, refresh_targets
 
 logger = logging.getLogger(__name__)
 console = Console()
@@ -61,18 +61,15 @@ def _log_result(result: TargetResult) -> None:
         logger.info(message)
 
 
-def _not_ready(report: RefreshReport) -> str:
+def _not_ready(problem: object) -> str:
     """The message shown when the dev-standards checkout cannot serve a refresh."""
-    return (
-        "The dev-standards checkout is not ready for a refresh: "
-        f"{report.standards_problem}"
-    )
+    return f"The dev-standards checkout is not ready for a refresh: {problem}"
 
 
 def _print_report(report: RefreshReport, title: str = "Refresh check") -> None:
     """Print the warning, the table and the changes; log nothing."""
     if report.standards_problem:
-        console.print(Text(_not_ready(report), style="yellow"))
+        console.print(Text(_not_ready(report.standards_problem), style="yellow"))
     table = Table(title=title)
     table.add_column("Target")
     table.add_column("Kind")
@@ -109,9 +106,7 @@ def _log_report(report: RefreshReport, action: str) -> None:
     )
 
 
-def _load(
-    managed: Path | None, standards_dir: Path | None
-) -> tuple[ManagedList, Path]:
+def _load(managed: Path | None, standards_dir: Path | None) -> tuple[ManagedList, Path]:
     """The managed list and the standards folder; problems become exit code 2."""
     try:
         library = library_dir(standards_dir)
@@ -132,7 +127,7 @@ def check(
     managed_list, library = _load(managed, standards_dir)
     report = check_targets(managed_list, library)
     if report.standards_problem:
-        logger.warning(_not_ready(report))
+        logger.warning(_not_ready(report.standards_problem))
     _print_report(report)
     _log_report(report, "refresh-check")
     raise typer.Exit(report.exit_code)
@@ -155,7 +150,7 @@ def run(
     managed_list, library = _load(managed, standards_dir)
     report = check_targets(managed_list, library)
     if report.standards_problem:
-        logger.warning(_not_ready(report))
+        logger.warning(_not_ready(report.standards_problem))
         _print_report(report)
         raise typer.Exit(2)
     _print_report(report)
@@ -172,7 +167,12 @@ def run(
     ):
         console.print("Nothing was written.")
         raise typer.Exit(1)
-    report = refresh_targets(managed_list, library)
+    try:
+        report = refresh_targets(managed_list, library)
+    except NotReady as e:  # it changed since the check above
+        logger.error(_not_ready(e))
+        console.print(Text(_not_ready(e), style="bold red"))
+        raise typer.Exit(2) from e
     _print_report(report, title="Refresh run")
     for result in report.results:
         if result.commit:

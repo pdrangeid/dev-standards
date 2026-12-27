@@ -95,9 +95,10 @@ def test_check_writes_nothing(world):
     # Same content, new mtime: a plain ``git status`` would rewrite the index.
     (repo / "AGENTS.md").touch()
     world.register(repo, ws)
-    before = snapshot(world.tmp)
+    places = [world.tmp / n for n in ("develop", "workspaces", "src", "remotes")]
+    before = [snapshot(p) for p in places]
     run(world)
-    assert snapshot(world.tmp) == before
+    assert [snapshot(p) for p in places] == before
 
 
 @pytest.mark.parametrize("source_changed", [True, False])

@@ -57,9 +57,7 @@ def checkout_state(library: Path) -> tuple[Path | None, str | None]:
         return checkout, str(e)
 
 
-def ordered_targets(
-    managed: ManagedList, checkout: Path | None
-) -> list[ManagedTarget]:
+def ordered_targets(managed: ManagedList, checkout: Path | None) -> list[ManagedTarget]:
     """The targets in the order both commands work them: the checkout last."""
     targets = list(managed.targets)
     if checkout is not None:
