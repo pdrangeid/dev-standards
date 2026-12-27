@@ -1,13 +1,15 @@
 {
-  "version": 1,
+  "version": 2,
   "sources": {
     "repo-standards.yaml": "c4e5b14db477fdc1",
     "standards/agent-specific/claude.md": "6fc622321d85d5b4",
     "standards/canonical/bootstrap/branch-promotion.md": "f678d97d25ad0aac",
+    "standards/canonical/bootstrap/delegation.md": "00fd051f5bd09334",
     "standards/canonical/bootstrap/engineering-guardrails.md": "58fa9e18f056eb2f",
     "standards/canonical/bootstrap/parsed-logs.md": "6cc6786b78b82064",
-    "standards/canonical/bootstrap/repo-context.md": "e642bb68ac36bf97",
+    "standards/canonical/bootstrap/repo-context.md": "64b21bec44e6ca53",
     "standards/canonical/bootstrap/session-protocol.md": "6b5b40c7c4204048",
+    "standards/canonical/detailed/delegation.md": "145ae21f00759e2c",
     "standards/canonical/detailed/documentation-currency.md": "0788a4a15f3f20ac",
     "standards/canonical/detailed/git-workflow.md": "44b8853484c18af3",
     "standards/canonical/detailed/logging-contract.md": "8e55e5421c10720b",
@@ -37,6 +39,8 @@
       "standards/canonical/detailed/python-tooling.md",
       "standards/canonical/bootstrap/repo-context.md",
       "standards/canonical/bootstrap/session-protocol.md",
+      "standards/canonical/bootstrap/delegation.md",
+      "standards/canonical/detailed/delegation.md",
       "standards/canonical/bootstrap/branch-promotion.md",
       "standards/canonical/detailed/python-cli.md",
       "standards/canonical/bootstrap/parsed-logs.md",
@@ -53,6 +57,9 @@
     ],
     "docs/standards/claude.md": [
       "standards/agent-specific/claude.md"
+    ],
+    "docs/standards/delegation.md": [
+      "standards/canonical/detailed/delegation.md"
     ],
     "docs/standards/documentation-currency.md": [
       "standards/canonical/detailed/documentation-currency.md"
@@ -78,5 +85,20 @@
     "docs/standards/session-management.md": [
       "standards/canonical/detailed/session-management.md"
     ]
+  },
+  "outputs": {
+    ".session/_template.md": "971987f0ea23b099",
+    ".session/specs/adr/_template.md": "b908b08483f4b2d9",
+    "AGENTS.md": "c29041d960108fcb",
+    "docs/standards/claude.md": "27e2c8102d14c915",
+    "docs/standards/delegation.md": "bf924f0c1f4add22",
+    "docs/standards/documentation-currency.md": "5272e5d91d9b5cc6",
+    "docs/standards/git-workflow.md": "31672a37a437bd3d",
+    "docs/standards/logging-contract.md": "64abef625c671536",
+    "docs/standards/python-cli.md": "465800364a9a2087",
+    "docs/standards/python-logging.md": "99c0e530af52af95",
+    "docs/standards/python-project.md": "9cc5fa0ec9c17448",
+    "docs/standards/python-tooling.md": "617b10fa65cc44b5",
+    "docs/standards/session-management.md": "4eafa3a1768716b0"
   }
 }
