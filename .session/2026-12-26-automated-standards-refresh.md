@@ -240,21 +240,40 @@ decisions:
     text: >-
       "Level with origin/develop" is tested with git ls-remote, not after a fetch. It gives the same
       answer, and check then writes nothing to a target, not even in .git.
-    status: proposed
+    status: accepted
     origin: agent
   - id: D15
     text: >-
       refresh check only warns when the dev-standards checkout is not on develop, clean and level.
       refresh run stops. check writes nothing, so it stays usable from a feature branch.
-    status: proposed
+    status: accepted
     origin: agent
   - id: D16
     text: >-
       Drift in a file without a recorded hash is REVIEW_REQUIRED, except in files whose render keeps
       the user's part (.gitignore, the settings files, a repo's CLAUDE.md, the VS Code files). With a
       version 1 manifest or none, any drift is REVIEW_REQUIRED.
-    status: proposed
+    status: accepted
     origin: agent
+  - id: D17
+    text: The scheduled check runs at 23:30.
+    status: accepted
+    origin: user
+    answers: ["#Q2"]
+  - id: D18
+    text: >-
+      The first registered targets are 12 repos: codebase-graph-analyzer, control-plane-graph,
+      datasource-graph-analyzer, infra-dirthaven, lifeos-collector, lifeos-core,
+      lifeos-dashboard-builder, lifeos-embeddings, lifeos-envprofiler, lifeos-harness, lifeos-hostops
+      and lifeos-neo4j.
+    status: accepted
+    origin: user
+  - id: D19
+    text: >-
+      Paul disables the repo_updates job because it is problematic. The refresh must not depend on
+      it. A checkout that is behind origin/develop is then skipped until someone pulls it.
+    status: accepted
+    origin: user
 questions:
   - id: Q1
     text: >-
@@ -267,7 +286,7 @@ questions:
     text: >-
       When does the job run? It must start after repo_updates (23:00) has finished and end before
       codebase_sync (01:00). Recommended: 23:30, once the logs show how long repo_updates takes.
-    status: open
+    status: resolved
     required_before: Instruction 10
   - id: Q3
     text: >-
