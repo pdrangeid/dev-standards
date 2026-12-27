@@ -483,6 +483,67 @@ contract asks for alongside its console output.
 
 ---
 
+## Refresh Check
+
+`dev-standards refresh check` answers "which of my folders are behind the standards?" without
+writing anything. It reads a machine-local **managed list**, `managed.yaml` in the registry hub
+(`--managed` overrides; the list is never committed), naming one or more repos or workspaces:
+
+```yaml
+schema_version: 1
+targets:
+  - {path: ~/develop/my-repo}
+  - {path: ~/workspaces/my-effort, enabled: false}
+```
+
+Each target gets an outcome and a reason: `CURRENT` (nothing to do), `STALE` (n files to
+refresh), `REVIEW_REQUIRED` (a generated file was edited by hand, or has no recorded hash and
+the render would not keep the user's part), `SKIPPED` (disabled, missing, detached HEAD, dirty
+tree, not level with `origin/develop`, …) or `FAILED`. The dev-standards checkout that holds the
+standards is checked last, so a later writing command can commit to it without moving the
+standards under the other targets mid-run. Exit code is 1 unless every target is current,
+updated or disabled; a plain `SUMMARY action=refresh-check …` log line accompanies the table.
+The result is stored for `refresh report` (see below); nothing else is written.
+
+---
+
+## Refresh Run
+
+`dev-standards refresh run` takes the same managed list and acts on it: it first prints the
+`refresh check` plan, then refreshes every `STALE` target — writing the generated files,
+committing them with `chore: refresh generated standards`, and pushing a repo's `develop` to
+`origin`. Every other target is only reported. It asks before writing unless `--yes` is given;
+`--dry-run` prints the plan and writes nothing.
+
+What it never does: write to a target that is not `STALE`, commit a file the refresh did not
+write (git-ignored files, such as the `agy` adapter's, stay out), push a workspace, push any
+branch but `develop`, or force, stash, reset, switch, checkout, restore, clean, pull or fetch
+anything. A target that fails mid-way is reported `FAILED` with what was already done — a
+commit that exists but was not pushed is kept — and the run goes on; nothing is undone or
+retried, and the next run skips such a folder with a reason. Exit code is 2 when the run cannot
+start or the dev-standards checkout is not ready; a plain `SUMMARY action=refresh-run …` log
+line accompanies the result. The final report is stored for `refresh report`, even when
+nothing was stale.
+
+---
+
+## Refresh Report
+
+`dev-standards refresh check` and `refresh run` store the last result of each in a
+machine-local `refresh-report.json`, in the folder of the managed list that was used (never
+inside a target): the last check, the last run, and per target when it was last seen and last
+up to date. A file that cannot be read or is invalid is kept aside as
+`refresh-report.json.bad` and the next save starts over.
+
+`dev-standards refresh report` shows it: the last table of each command plus one line per
+target with its last up-to-date time. `--format json` prints the stored file itself, so it can
+be piped. It looks at no target and not at the managed list itself, only at the stored file,
+so it also works when the list is broken or gone. Exit code is 2 when no refresh has been
+recorded yet or the file is unreadable; a plain `SUMMARY action=refresh-report …` log line
+accompanies the text output.
+
+---
+
 ## Session Files and `session-lint`
 
 Every `.session/YYYY-MM-DD-topic.md` file carries YAML frontmatter (`schema_version: 1`, `id`,

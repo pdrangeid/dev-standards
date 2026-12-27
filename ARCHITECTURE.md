@@ -90,7 +90,7 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 |:---|:---|:---|
 | `scripts/setup-project.sh` | Scaffold a new Python project | venv, package, config; writes `repo-standards.yaml` and runs `generate` from its own checkout; `PROJECTS_DIR` overridable |
 | `scripts/refresh-dev-standards.sh` | Legacy: refresh an unmigrated repo | Reads the frozen fragments at the tag `legacy-claude-v1`; refuses a repo with `repo-standards.yaml` |
-| `dev_standards/main.py` | CLI entry point | Typer app; registers `generate`, `migrate`, `validate` and the `workspace`, `registry`, `project` and `standards` sub-apps (`session-lint` / `session-schema` are separate console scripts) |
+| `dev_standards/main.py` | CLI entry point | Typer app; registers `generate`, `migrate`, `validate` and the `workspace`, `registry`, `project`, `standards` and `refresh` sub-apps (`session-lint` / `session-schema` are separate console scripts) |
 | `standards/` (repo root) | Canonical standards library | Agent-neutral Markdown + YAML frontmatter; `agent-specific/` for one runtime; Jinja2 bootstrap template |
 | `standards/models.py` | Standard metadata schema | Pydantic `StandardMeta`: 4-tier `classification`, `load_mode`, `base`/`module` selection; bootstrap must be mandatory and have a `section`, on-demand needs `read_when` |
 | `standards/library.py` | Load and lint the library | Folder vs. metadata, agent names in canonical text, tier markers; `resolve_library` (option → `$DEV_STANDARDS_DIR` → checkout); templates |
@@ -98,7 +98,7 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `standards/cli.py` | `standards lint/size` | Exit 1 on problems; plain `SUMMARY` log line |
 | `workspace/models.py` | Validate the config files | `Target` → `Workspace` / `RepoTarget`, exactly one file per folder. Workspace: absolute `repos_root`, optional `graph` (required when a Neo4j MCP server is listed), `standards.base` (default `python`), `graph.database` (default `neo4j`) vs. informational `graph.profile`, `allow_writes` needs `read_only: false`, repo dirs exist, pinned MCP version; `KNOWN_SERVERS` env/tool contract |
 | `workspace/migrate.py` | `migrate` | Legacy header → config; fence-aware section split; verbatim moves; clean-tree check and a scratch render before any write |
-| `adapters/` | One module per agent runtime | `AdapterSpec` (native / emulated / unsupported, tested version, `run` or `docs` evidence); `render`, `gitignore`, `owns`, `hashable`, `release`, `validate`; `capability_gaps`; the agy launcher merges the user's permission lists |
+| `adapters/` | One module per agent runtime | `AdapterSpec` (native / emulated / unsupported, tested version, `run` or `docs` evidence); `render`, `gitignore`, `owns`, `hashable`, `merges`, `release`, `validate`; `capability_gaps`; the agy launcher merges the user's permission lists |
 | `conformance/models.py` | Report schema | `CheckStatus`, `CheckResult`, `EnvironmentReport` (unique check ids, derived `overall`), `ConformanceReport` envelope |
 | `conformance/checks.py` | The checks | Declaration, runtime version, repos, `AGENTS.md`, standards, MCP, drift, capabilities, then the adapter's own; agent detection from verified env markers |
 | `conformance/cli.py` | `validate` | Text / JSON output, exit codes, guarded `--out`; plain `SUMMARY` log line |
@@ -115,6 +115,13 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `registry/generate.py` | Produce one repo's registry file | Prompt on stdin to an LLM CLI run from an empty temp dir; validate before write; `generated_from` hash skips unchanged repos |
 | `registry/hub.py` | Machine-local hub | One symlink per repo in `~/.repository_registry/`; generated `registry.yaml` rollup; conflict guards |
 | `registry/cli.py` | `registry generate/add/refresh/rollup/check` | `refresh` continues past per-repo failures, exits 1 on any |
+| `refresh/managed.py` | The managed list | `managed.yaml` in the hub (`--managed` overrides): `schema_version: 1`, one or more absolute target paths, `enabled` flag; unknown keys rejected; duplicates and relative paths refused |
+| `refresh/git_state.py` | Read-only git eligibility | `--no-optional-locks`, no inherited `GIT_*` repo pointers, no prompts; top folder, branch, dirty tree, `origin/develop` via `ls-remote` (never fetches); `GitError` on failure |
+| `refresh/check.py` | `refresh check` logic, shared with `refresh run` | Per target: eligibility, plan, size budget, drift; a file needing a person makes the target `REVIEW_REQUIRED`; the dev-standards checkout sorts last; nothing is written |
+| `refresh/run.py` | `refresh run` engine | Checks each target right before writing it; `apply_plan`, then stages the changed paths git tracks (`check-ignore` filters the `agy` files), commits `chore: refresh generated standards`, pushes a repo's `develop` only; a failure is `FAILED` with the commit kept, never undone or retried; `NotReady` when the checkout is not ready |
+| `refresh/models.py` | Report schema | `Outcome` enum, `Change`, `TargetResult` (with `commit` and `pushed`), `RefreshReport` with `counts()` and `exit_code` (0 iff every target is current, updated or disabled) |
+| `refresh/store.py` | The stored result | `refresh-report.json` next to the managed list, never inside a target: last check, last run, per-target history (`last_seen`, `last_current`, `last_current_revision`); a broken file is kept aside as `refresh-report.json.bad`; atomic write; `StoreError` |
+| `refresh/cli.py` | `refresh check`, `refresh run` and `refresh report` | Rich table plus per-change listing; plain `SUMMARY action=refresh-check …` / `action=refresh-run …` log line; `run` asks first unless `--yes`, `--dry-run` writes nothing; both store their report for `refresh report`; `report` reads only the stored file (`--format json` prints it as-is) and exits 2 when nothing is recorded yet; exit 2 when a run cannot start or the checkout is not ready |
 | `session_schema/models.py` | Session-file schema (source of truth) | Pydantic `SessionHeader` / `SessionLedger`; `extra="forbid"`; cross-field rules as model validators |
 | `session_schema/parse.py` | Locate frontmatter + ledger | Fence-aware line scan (quoted examples ignored), then `yaml.safe_load`; `yaml.compose` for error line numbers |
 | `session_schema/lint.py` | `validate_session` | Model errors + filename/id, ledger placement, status-vs-ledger rules, legacy warnings |
@@ -131,6 +138,7 @@ dev-standards/
 │   ├── workspace/           # models, registry (consumer), manifest, render, generate, migrate, cli
 │   ├── conformance/         # models, checks, cli (`validate`)
 │   ├── registry/            # models, generate, hub, cli (the producer side)
+│   ├── refresh/             # managed, git_state, check, run, models, store, cli (`refresh check` / `run` / `report`)
 │   ├── standards/           # models, library, render, cli (canonical standards)
 │   ├── project/             # cli, steps, ops_scaffold, yaml_edit (`project new`)
 │   └── session_schema/      # models, parse, lint, export, cli

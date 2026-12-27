@@ -312,7 +312,7 @@ def _stale_standards(
     return stale
 
 
-def _owner(rel: str) -> str | None:
+def owner(rel: str) -> str | None:
     """The agent whose adapter may write ``rel``, if any."""
     return next((name for name, a in ADAPTERS.items() if a.owns(rel)), None)
 
@@ -327,15 +327,15 @@ def _released(
     """Agent files from the last generate that this workspace no longer produces."""
     released: dict[str, Desired] = {}
     for rel in old.files:
-        owner = _owner(rel)
-        if rel in plan or owner is None or owner in kept:
+        adapter = owner(rel)
+        if rel in plan or adapter is None or adapter in kept:
             continue
         current = _read_existing(root / rel)
         if current is None:
             if (root / rel).is_symlink():  # dangling
                 released[rel] = None
             continue
-        rest = ADAPTERS[owner].release(rel, current, ws)
+        rest = ADAPTERS[adapter].release(rel, current, ws)
         if rest is None:
             released[rel] = None
         elif rest != current:
@@ -361,8 +361,8 @@ def _hash_text(rel: str, text: str) -> str:
 
 def _hashable(rel: str, ws: Workspace | RepoTarget) -> bool:
     """Whether the manifest records a hash of what generate wrote to ``rel``."""
-    owner = _owner(rel)
-    return ADAPTERS[owner].hashable(rel, ws) if owner else True
+    adapter = owner(rel)
+    return ADAPTERS[adapter].hashable(rel, ws) if adapter else True
 
 
 def _build_manifest(
@@ -472,7 +472,7 @@ def _plan(
     released = _released(ws, root, old, plan, kept)
     manifest = _build_manifest(ws, root, library, parts, plan)
     for rel, sources in old.files.items():
-        if _owner(rel) in kept and rel not in manifest.files:
+        if owner(rel) in kept and rel not in manifest.files:
             manifest.files[rel] = sources
             for label in sources:
                 if label in old.sources:
@@ -575,8 +575,8 @@ def _cause(
 ) -> str:
     """Name the canonical source behind one difference."""
     if kind == "stale":
-        owner = _owner(rel)
-        what = f"{owner} files" if owner else "standards"
+        adapter = owner(rel)
+        what = f"{adapter} files" if adapter else "standards"
         text = f"{config} no longer selects these {what}"
         if hand:
             return f"{text}; edited by hand since the last generate"

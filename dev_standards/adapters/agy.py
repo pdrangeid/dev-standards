@@ -241,6 +241,10 @@ class AgyAdapter:
         """Never: these files hold machine-specific paths and are not committed."""
         return False
 
+    def merges(self, rel: str, ws: "Workspace") -> bool:
+        """Never: every agy file is generated whole, nothing of the user's survives."""
+        return False
+
     def release(self, rel: str, current: str, ws: "Workspace") -> str | None:
         """Everything here is generated whole, in folders of our own: delete it."""
         return None
