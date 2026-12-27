@@ -8,7 +8,7 @@ from dev_standards.adapters import ADAPTERS
 from dev_standards.refresh import check as check_module
 from dev_standards.refresh.check import check_targets
 from dev_standards.refresh.git_state import GitError, ineligible, revision
-from dev_standards.refresh.managed import load_managed
+from dev_standards.refresh.managed import ManagedError, load_managed
 from dev_standards.refresh.models import Outcome
 from dev_standards.workspace.generate import compile_target, load_target
 from tests.refresh_helpers import World, git, snapshot
@@ -128,3 +128,13 @@ def test_the_report_is_plain_data(world):
     assert result.standards_revision == git(world.standards, "rev-parse", "HEAD")
     data = json.loads(result.model_dump_json())
     assert [r["outcome"] for r in data["results"]] == ["CURRENT", "SKIPPED"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [b"\xff\xfe", b"schema_version: 1\ntargets: [{path: ~no-such-user-here/a}]"],
+)
+def test_unreadable_text_and_unknown_home(world, content):
+    world.managed.write_bytes(content)
+    with pytest.raises(ManagedError, match="managed.yaml"):
+        load_managed(world.managed)

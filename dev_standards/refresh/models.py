@@ -58,10 +58,14 @@ class RefreshReport(BaseModel):
     def exit_code(self) -> int:
         """0 when every target is current, updated or disabled; else 1."""
         for result in self.results:
-            if result.outcome in (
-                Outcome.CURRENT,
-                Outcome.UPDATED,
-            ) or not result.enabled:
+            if (
+                result.outcome
+                in (
+                    Outcome.CURRENT,
+                    Outcome.UPDATED,
+                )
+                or not result.enabled
+            ):
                 continue
             return 1
         return 0

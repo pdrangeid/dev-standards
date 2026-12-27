@@ -49,7 +49,7 @@ def load_managed(path: Path) -> ManagedList:
     path = Path(path)
     try:
         raw = yaml.safe_load(path.read_text())
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         raise ManagedError(f"Cannot read managed list {path}: {e}") from e
     except yaml.YAMLError as e:
         raise ManagedError(f"Invalid YAML in {path}: {e}") from e
@@ -65,7 +65,10 @@ def load_managed(path: Path) -> ManagedList:
         raise ManagedError(f"Invalid managed list {path}: {problems}") from e
     seen: set[Path] = set()
     for target in managed.targets:
-        expanded = target.path.expanduser()
+        try:
+            expanded = target.path.expanduser()
+        except RuntimeError as e:  # ~name of a user that does not exist
+            raise ManagedError(f"{path}: target path {target.path}: {e}") from e
         if not expanded.is_absolute():
             raise ManagedError(
                 f"{path}: target path {target.path} is not absolute, even after "
