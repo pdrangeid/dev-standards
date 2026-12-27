@@ -202,7 +202,7 @@ dev-standards validate            # is this repo set up for the agent I am using
 | `CLAUDE.md` | The `@AGENTS.md` import | Yes; only that line is ensured |
 | `.claude/settings.json` | Your settings, plus the approval for `dev-standards validate` | Yes; merged |
 | `.session/_template.md`, `.session/specs/adr/_template.md` | Canonical copies | No |
-| `.dev-standards-manifest.json` | Managed files and source hashes; commit it | No |
+| `.dev-standards-manifest.json` | Managed files, source hashes and output hashes; commit it | No |
 
 `AGENTS.md` has a size budget, because Antigravity cuts a rule file off at 24,000 bytes: above
 18,000 `generate` warns, at 24,000 it exits 1. Move long hand-written notes to `docs/` and link
@@ -320,7 +320,7 @@ when the rendered files have drifted from the yaml, so it is safe to run in CI o
 | `CLAUDE.md`, `.mcp.json`, `.env.example` | Fully generated, overwritten every render | No — change `workspace.yaml` |
 | `.claude/settings.json` | Merged | Yes — only `enableAllProjectMcpServers`, this workspace's MCP write-tool deny entries and the `dev-standards validate` allow entries are managed; other keys and rules survive |
 | `.claude/settings.local.json` | Merged (gitignored, machine-specific) | Yes — only `permissions.additionalDirectories` is replaced; other keys survive |
-| `.dev-standards-manifest.json` | Generated, committed | No |
+| `.dev-standards-manifest.json` | Generated, committed; records source and output hashes | No |
 | `.gitignore` | Required lines appended if missing | Yes — nothing is removed |
 | `.session/_template.md`, `.session/specs/adr/_template.md` | Generated from `standards/templates/` | No — canonical copies, replaced on render |
 | `.session/specs/adr/index.md`, `.session/archive/` | Created if missing | Yes — never overwritten |
@@ -380,7 +380,8 @@ capabilities:                       # what this workspace needs; gaps are report
 - When you remove an agent from `enabled`, the next `generate` deletes its files, and takes only
   our own keys out of JSON files you share with it. `--check` lists them as `stale` first.
 - `--check` never writes. It exits 1 on drift and names the canonical source that caused it.
-- `.dev-standards-manifest.json` records the managed files and source hashes. Commit it.
+- `.dev-standards-manifest.json` records the managed files, source hashes and output hashes.
+  Commit it.
 - Files with machine-specific paths are gitignored, so run `generate` once in a fresh clone.
 - An `AGENTS.md` of 24,000 bytes or more is an error, above 18,000 a warning.
 - In a single repo `agy` and `copilot` need no files of their own: both read `AGENTS.md`.

@@ -75,6 +75,7 @@ class Drift:
     path: str
     kind: str  # "missing" | "modified" | "stale" (should be removed)
     cause: str = ""  # which canonical source explains it
+    hand_edited: bool | None = None  # edited by hand / not / unknown
 
 
 # --- AGENTS.md marker regions ------------------------------------------------
@@ -158,6 +159,19 @@ def merge_regions(
         else:
             text = text[: span[0]] + block + text[span[1] :]
     return text
+
+
+def generated_regions(text: str) -> str:
+    """The generated regions of ``text``, markers included, in order of appearance."""
+    parts: list[str] = []
+    start: int | None = None
+    for m in MARKER_RE.finditer(text):
+        if m.group(1) == "BEGIN":
+            start = m.start()
+        elif start is not None:
+            parts.append(text[start : m.end()])
+            start = None
+    return "\n".join(parts)
 
 
 # --- Individual file renderers ---------------------------------------------------
@@ -340,14 +354,25 @@ def _agent_files(
     return plan
 
 
+def _hash_text(rel: str, text: str) -> str:
+    """What the manifest hashes for ``rel``: AGENTS.md regions only, else the whole."""
+    return generated_regions(text) if rel == "AGENTS.md" else text
+
+
+def _hashable(rel: str, ws: Workspace | RepoTarget) -> bool:
+    """Whether the manifest records a hash of what generate wrote to ``rel``."""
+    owner = _owner(rel)
+    return ADAPTERS[owner].hashable(rel, ws) if owner else True
+
+
 def _build_manifest(
     ws: Workspace | RepoTarget,
     root: Path,
     library: Path,
     parts: _Parts,
-    managed: Sequence[str],
+    plan: dict[str, Desired],
 ) -> Manifest:
-    """Record which canonical sources each managed file is generated from."""
+    """Record the sources behind each managed file, and the hash of what was written."""
     files: dict[str, list[str]] = {}
     paths = dict(parts.agents_md_sources)
     paths.update(dict(parts.detail_sources.values()))
@@ -359,7 +384,7 @@ def _build_manifest(
     if ws.registry_dir:
         purposes = [lookup_purpose(r.name, ws.registry_dir) or "" for r in ws.repos]
         sources[REGISTRY_SOURCE] = digest("\n".join(purposes))
-    for rel in managed:
+    for rel in plan:
         if rel == "AGENTS.md":
             files[rel] = [config, *parts.agents_md_sources]
             if ws.registry_dir:
@@ -373,7 +398,12 @@ def _build_manifest(
         else:
             files[rel] = [config]
     sources.update({label: digest(path.read_text()) for label, path in paths.items()})
-    return Manifest(sources=sources, files=files)
+    outputs: dict[str, str] = {}
+    for rel in files:
+        desired = plan[rel]
+        if isinstance(desired, str) and _hashable(rel, ws):
+            outputs[rel] = digest(_hash_text(rel, desired))
+    return Manifest(sources=sources, files=files, outputs=outputs)
 
 
 def _agents_md(ws: Workspace | RepoTarget, root: Path, body: str) -> str:
@@ -440,13 +470,15 @@ def _plan(
     plan.update(parts.details)
     plan.update(_agent_files(ws, root, selected))
     released = _released(ws, root, old, plan, kept)
-    manifest = _build_manifest(ws, root, library, parts, list(plan))
+    manifest = _build_manifest(ws, root, library, parts, plan)
     for rel, sources in old.files.items():
         if _owner(rel) in kept and rel not in manifest.files:
             manifest.files[rel] = sources
             for label in sources:
                 if label in old.sources:
                     manifest.sources.setdefault(label, old.sources[label])
+            if rel in old.outputs:
+                manifest.outputs[rel] = old.outputs[rel]
 
     # Below: files that are not managed, so they are never reported stale.
     plan.update(released)
@@ -487,6 +519,22 @@ def _matches(path: Path, desired: Desired) -> bool:
     return _read_existing(path) == desired
 
 
+def _hand_edited(rel: str, path: Path, old: Manifest | None) -> bool | None:
+    """Whether the file on disk differs from what the last generate wrote there."""
+    if old is None:
+        return None
+    if not (path.exists() or path.is_symlink()):
+        return False
+    recorded = old.outputs.get(rel)
+    if recorded is None:
+        return None
+    try:
+        current = path.read_text()
+    except (OSError, UnicodeDecodeError):
+        return None
+    return digest(_hash_text(rel, current)) != recorded
+
+
 def diff_plan(root: Path, plan: dict[str, Desired]) -> list[Drift]:
     """Compare a plan with the folder on disk; empty list means no drift.
 
@@ -512,18 +560,27 @@ def diff_plan(root: Path, plan: dict[str, Desired]) -> list[Drift]:
             kind = "missing"
         else:
             kind = "modified"
-        drift.append(Drift(rel, kind, _cause(rel, kind, old, new, config)))
+        hand = _hand_edited(rel, path, old)
+        drift.append(Drift(rel, kind, _cause(rel, kind, old, new, config, hand), hand))
     return drift
 
 
 def _cause(
-    rel: str, kind: str, old: Manifest | None, new: Manifest, config: str
+    rel: str,
+    kind: str,
+    old: Manifest | None,
+    new: Manifest,
+    config: str,
+    hand: bool | None,
 ) -> str:
     """Name the canonical source behind one difference."""
     if kind == "stale":
         owner = _owner(rel)
         what = f"{owner} files" if owner else "standards"
-        return f"{config} no longer selects these {what}"
+        text = f"{config} no longer selects these {what}"
+        if hand:
+            return f"{text}; edited by hand since the last generate"
+        return text
     origin = ", ".join(new.files.get(rel, [config]))
     if old is None:
         return f"no manifest yet; generated from {origin}"
@@ -531,9 +588,24 @@ def _cause(
         return f"deleted since the last generate; generated from {origin}"
     changed = changed_sources(rel, old, new)
     if changed:
+        if hand:
+            return (
+                "edited by hand since the last generate, and its sources changed "
+                f"too: {', '.join(changed)}"
+            )
         return f"changed since the last generate: {', '.join(changed)}"
     if kind == "missing":
         return f"generated from {origin}"
+    if hand:
+        return (
+            "sources unchanged, so the file was edited by hand; "
+            f"generated from {origin}"
+        )
+    if hand is False:
+        return (
+            "sources unchanged and no hand edit, so dev-standards itself was "
+            f"updated; generated from {origin}"
+        )
     return (
         "sources unchanged, so the file was edited by hand or dev-standards itself "
         f"was updated; generated from {origin}"

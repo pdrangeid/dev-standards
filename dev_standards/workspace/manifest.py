@@ -1,9 +1,10 @@
-"""``.dev-standards-manifest.json``: which files are managed and what they came from.
+"""``.dev-standards-manifest.json``: which files are managed, what they came from,
+and what the last generate wrote.
 
 Committed, and free of machine-specific data: relative paths plus hashes of the
-canonical sources. ``generate --check`` uses it to find stale files, and to tell a
-changed source from a hand-edited output. It is a hint, never an authority: a listed
-path is touched only if an adapter owns it.
+canonical sources and of the generated outputs. ``generate --check`` uses it to find
+stale files, and to tell a changed source from a hand-edited output. It is a hint,
+never an authority: a listed path is touched only if an adapter owns it.
 """
 
 import hashlib
@@ -24,13 +25,14 @@ class Manifest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    version: int = Field(default=1, ge=1, le=1)
+    version: int = Field(default=2, ge=1, le=2)
     sources: dict[str, str] = Field(default_factory=dict)  # source -> content hash
     files: dict[str, list[str]] = Field(default_factory=dict)  # path -> its sources
+    outputs: dict[str, str] = Field(default_factory=dict)  # path -> output hash
 
-    @field_validator("files")
+    @field_validator("files", "outputs")
     @classmethod
-    def _inside_workspace(cls, v: dict[str, list[str]]) -> dict[str, list[str]]:
+    def _inside_workspace(cls, v: dict[str, object]) -> dict[str, object]:
         for rel in v:
             path = PurePosixPath(rel)
             if path.is_absolute() or ".." in path.parts or not path.parts:
@@ -40,8 +42,10 @@ class Manifest(BaseModel):
     def dump(self) -> str:
         """Stable JSON, so an unchanged workspace produces no diff."""
         ordered = Manifest(
+            version=2,
             sources=dict(sorted(self.sources.items())),
             files={k: self.files[k] for k in sorted(self.files)},
+            outputs=dict(sorted(self.outputs.items())),
         )
         return ordered.model_dump_json(indent=2) + "\n"
 
