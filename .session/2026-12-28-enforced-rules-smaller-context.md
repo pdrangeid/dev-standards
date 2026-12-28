@@ -98,6 +98,12 @@ runs:
       Paul settled Q1-Q3. Fixed the logger conflict in the standard and in 14 loggers (Instruction 1),
       merged them and refreshed 14 repos.
     commits: [dev-standards@7085b0d, control-plane-graph@f8e7b7c, datasource-graph-analyzer@51cf64f]
+  - date: 2026-12-28
+    surface: claude-code-cli@cranston-llm
+    summary: >-
+      First half of Instruction 3: standards/rules.yaml lists every rule with its id and owner, for
+      Paul's review. Nothing reads the file yet, and no standard has changed.
+    commits: []
 outcome: null
 decisions:
   - id: D1
@@ -147,6 +153,12 @@ decisions:
     status: accepted
     origin: user
     answers: ["#Q3"]
+  - id: D10
+    text: >-
+      Ids and owners live in standards/rules.yaml, not in the standards, so they add nothing to what
+      agents load. The opening words of a rule link the two, and lint can check that they still match.
+    status: proposed
+    origin: agent
 questions:
   - id: Q1
     text: >-
@@ -165,6 +177,18 @@ questions:
       Should a type checker be part of verify? Several repos have low annotation coverage (F6).
       Recommended: later, and only in repos that are nearly fully annotated.
     status: resolved
+    required_before: Instruction 4
+  - id: Q4
+    text: >-
+      Where do the three standards that serve one project or none go? Recommended: move ast-analyzer
+      to codebase-graph-analyzer and manifest-analyzer to datasource-graph-analyzer, as project docs, and
+      retire live-exporter.
+    status: open
+    required_before: Instruction 10
+  - id: Q5
+    text: >-
+      Is the wording of the conflicts F12-F14 settled as proposed there?
+    status: open
     required_before: Instruction 4
 findings:
   - id: F1
@@ -226,6 +250,38 @@ findings:
       The refresh check right after the refresh took over a minute and reported 1 FAILED of 15. The same
       check right after that gave 15 CURRENT in 7 seconds. The first reason was not kept. A slow answer
       from the git remote (its limit is 60 seconds) fits, but is not proven. Watch for it in the nightly check.
+  - id: F11
+    kind: confirmation
+    text: >-
+      rules.yaml has 321 rule statements from 24 standards: 228 rules and 93 repeats. Owners of the 228:
+      tool 60 (16 checks exist, 44 to build), test 17 (9 exist), review 53, prose 98. The owners are the
+      agent's judgement. Those marked "Neo4j rejects it" come from knowledge of Cypher, and were not run.
+      The repeats are 10.4 of the 35.9 KB of listed rule text in the detailed standards; 60 of the 93
+      repeat a bootstrap rule. In the bootstrap text, rules with a tool as owner are 1.2 of 5.6 KB.
+  - id: F12
+    kind: bug
+    text: >-
+      neo4j.md requires _escape() for every string value. That function exists only in
+      datasource-graph-analyzer, which does not select the neo4j module. The bootstrap rule asks for
+      parameters or the project's helper. Proposal: parameters first, a helper only for generated Cypher
+      files.
+  - id: F13
+    kind: bug
+    text: >-
+      manifest-analyzer.md asks for Optional[str] and not str | None. python-tooling.md allows the
+      second, and the required ruff rule UP045 reports the first as an error. Proposal: str | None.
+  - id: F14
+    kind: drift
+    text: >-
+      python-tooling.md asks for lower bounds only, but 13 repos pin rich below 14, as setup-project.sh does. neo4j.md shows a dependency form for lifeos-neo4j that none of its six users has; they use
+      an editable path in tool.uv.sources. Proposal: allow an upper bound with a reason, and show the form
+      in use.
+  - id: F15
+    kind: drift
+    text: >-
+      control-plane-graph uses Neo4j in 12 files and creates its own driver in 3, but does not select the
+      neo4j module, so it never gets the rules against that. No repo selects manifest-analyzer or
+      live-exporter.
 checks:
   - id: C1
     text: No standard contradicts the logging contract, and no repo has a class-name logger
