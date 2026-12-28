@@ -224,8 +224,8 @@ findings:
     kind: confirmation
     text: >-
       The refresh check right after the refresh took over a minute and reported 1 FAILED of 15. The same
-      check 60 seconds later gave 15 CURRENT in 7 seconds. The first reason was not kept. A slow answer
-      from the git remote fits, but is not proven. Watch for it in the nightly check.
+      check right after that gave 15 CURRENT in 7 seconds. The first reason was not kept. A slow answer
+      from the git remote (its limit is 60 seconds) fits, but is not proven. Watch for it in the nightly check.
 checks:
   - id: C1
     text: No standard contradicts the logging contract, and no repo has a class-name logger
