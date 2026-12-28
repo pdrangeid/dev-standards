@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-28-enforced-rules-smaller-context
 title: Enforce rules with tools, then take them out of the context
-status: draft
+status: active
 status_reason: null
 created: 2026-12-28
 repos:
@@ -91,7 +91,13 @@ numbers, and hide the warning that the edit is about to violate.
 ## Ledger
 
 ```yaml session-ledger
-runs: []
+runs:
+  - date: 2026-12-28
+    surface: claude-code-cli@cranston-llm
+    summary: >-
+      Paul settled Q1-Q3. Fixed the logger conflict in the standard and in 14 loggers (Instruction 1),
+      on feature branches.
+    commits: []
 outcome: null
 decisions:
   - id: D1
@@ -106,42 +112,59 @@ decisions:
     origin: user
   - id: D3
     text: A rule leaves the prose only after its check runs without an agent having to start it.
-    status: proposed
+    status: accepted
     origin: agent
   - id: D4
     text: A model reports contradictions for review. It does not block or edit.
-    status: proposed
+    status: accepted
     origin: agent
   - id: D5
     text: >-
       New code has no comment or docstring that restates the code. Short reasons stay at the line they
       protect; longer ones go to an ADR or the ledger.
-    status: proposed
+    status: accepted
     origin: agent
   - id: D6
     text: >-
       No sidecar for comments, and no filter on a file that an agent edits. The on-demand form is an
       outline, for exploring only.
-    status: proposed
+    status: accepted
     origin: agent
+  - id: D7
+    text: A failed verify blocks a commit for new violations only.
+    status: accepted
+    origin: user
+    answers: ["#Q1"]
+  - id: D8
+    text: >-
+      Short reasons stay inline and an outline serves exploring. Whether to go further depends on the
+      measurement in Instruction 9.
+    status: accepted
+    origin: user
+    answers: ["#Q2"]
+  - id: D9
+    text: A type checker joins verify later, first in the repos that are nearly fully annotated.
+    status: accepted
+    origin: user
+    answers: ["#Q3"]
 questions:
   - id: Q1
     text: >-
       Does a failed verify block the commit? Recommended: yes for new violations, not old ones, with
       git's own bypass left to people.
-    status: open
+    status: resolved
     required_before: Instruction 5
   - id: Q2
     text: >-
       Are D5 and D6 right, or should comments move to a sidecar or the graph? Recommended: D5 and D6,
       and let the measurement in Instruction 9 decide about going further.
-    status: open
+    status: resolved
     required_before: Instruction 8
   - id: Q3
     text: >-
       Should a type checker be part of verify? Several repos have low annotation coverage (F6).
       Recommended: later, and only in repos that are nearly fully annotated.
-    status: open
+    status: resolved
     required_before: Instruction 4
 findings:
   - id: F1
@@ -185,6 +208,18 @@ findings:
       The analyzer already stores docstrings in lifeos-kg as docString on PythonFunction, PythonClass and
       PythonFile. It reads them from the source, so removing them there removes them from the graph. It is
       not a store that comments could move to as it stands.
+  - id: F8
+    kind: confirmation
+    text: >-
+      No code or job configuration in ~/develop reads the old logger names, and neither repo is in the
+      crontab. A search of the graph for them was stopped because it was too slow.
+  - id: F9
+    kind: bug
+    text: >-
+      control-plane-graph and datasource-graph-analyzer have no tests. Twelve changed modules were
+      imported and show the right logger name. Two could only be compiled, for reasons older than the change:
+      control_plane_graph/taxonomy_gate.py imports ExtractionPayload, which models does not export, and
+      the datasource-graph-analyzer venv lacks sqlglot.
 checks:
   - id: C1
     text: No standard contradicts the logging contract, and no repo has a class-name logger

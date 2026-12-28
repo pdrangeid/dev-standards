@@ -5,8 +5,8 @@ Tier: **Mandatory**.
 
 ## Logging
 
-- Use `logging.getLogger(__name__)` at module level for all modules
-- Use `logging.getLogger("ClassName")` inside classes
+- Use `logging.getLogger(__name__)` at module level, and use that logger inside classes too.
+  Never name a logger after a class: the logging contract needs the package name first.
 - `--debug` flag sets `logging.DEBUG`; default is `logging.INFO`
 - `logger.info()` for significant discoveries and milestones
 - `logger.debug()` for detail-level tracing and fallback logic

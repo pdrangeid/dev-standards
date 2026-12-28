@@ -14,7 +14,7 @@
     "standards/canonical/detailed/git-workflow.md": "44b8853484c18af3",
     "standards/canonical/detailed/logging-contract.md": "8e55e5421c10720b",
     "standards/canonical/detailed/python-cli.md": "7d2a6fe58c8a6a80",
-    "standards/canonical/detailed/python-logging.md": "0d8068f7aef19c17",
+    "standards/canonical/detailed/python-logging.md": "0997b7c832810d3e",
     "standards/canonical/detailed/python-project.md": "1e8417744ac8c7fc",
     "standards/canonical/detailed/python-tooling.md": "29f82d24a6d5e3c7",
     "standards/canonical/detailed/session-management.md": "c0a925ce2dda4dd6",
@@ -96,7 +96,7 @@
     "docs/standards/git-workflow.md": "31672a37a437bd3d",
     "docs/standards/logging-contract.md": "64abef625c671536",
     "docs/standards/python-cli.md": "465800364a9a2087",
-    "docs/standards/python-logging.md": "99c0e530af52af95",
+    "docs/standards/python-logging.md": "25b9aa538598ce83",
     "docs/standards/python-project.md": "9cc5fa0ec9c17448",
     "docs/standards/python-tooling.md": "617b10fa65cc44b5",
     "docs/standards/session-management.md": "4eafa3a1768716b0"
