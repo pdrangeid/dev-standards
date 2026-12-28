@@ -96,8 +96,8 @@ runs:
     surface: claude-code-cli@cranston-llm
     summary: >-
       Paul settled Q1-Q3. Fixed the logger conflict in the standard and in 14 loggers (Instruction 1),
-      on feature branches.
-    commits: []
+      merged them and refreshed 14 repos.
+    commits: [dev-standards@7085b0d, control-plane-graph@f8e7b7c, datasource-graph-analyzer@51cf64f]
 outcome: null
 decisions:
   - id: D1
@@ -220,10 +220,16 @@ findings:
       imported and show the right logger name. Two could only be compiled, for reasons older than the change:
       control_plane_graph/taxonomy_gate.py imports ExtractionPayload, which models does not export, and
       the datasource-graph-analyzer venv lacks sqlglot.
+  - id: F10
+    kind: confirmation
+    text: >-
+      The refresh check right after the refresh took over a minute and reported 1 FAILED of 15. The same
+      check 60 seconds later gave 15 CURRENT in 7 seconds. The first reason was not kept. A slow answer
+      from the git remote fits, but is not proven. Watch for it in the nightly check.
 checks:
   - id: C1
     text: No standard contradicts the logging contract, and no repo has a class-name logger
-    result: pending
+    result: pass
   - id: C2
     text: Every rule has an id and an owner, and standards lint fails without them
     result: pending
