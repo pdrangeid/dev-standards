@@ -127,7 +127,7 @@ decisions:
 questions:
   - id: Q1
     text: >-
-      Does a failed verify block the commit? Recommended: yes for violations in changed files, with
+      Does a failed verify block the commit? Recommended: yes for new violations, not old ones, with
       git's own bypass left to people.
     status: open
     required_before: Instruction 5
