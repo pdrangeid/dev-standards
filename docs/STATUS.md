@@ -2,22 +2,21 @@
 
 ## Next Steps
 
-0. **Finish the `dev-standards refresh` rollout** (session `2026-12-26-automated-standards-refresh`, Instructions 11-12): the report-only check runs at 23:30 since 2026-12-27. After two clean weeks (2027-01-10) decide on the unattended push. Add the job `standards_refresh_check` to the lifeos-jobwatch config
-1. **Move the other repos to the compact layout**, one at a time: commit or stash, `dev-standards migrate`, review, commit. A dry run on 2026-12-23 worked for all but `llm-stack` (see Technical Debt). `lifeos-ingestor`, `lifeos-schemata` and `lifeos-synaptex` stay above 24,000 bytes until some of their own text moves to `docs/`; `lifeos-collector` and `lifeos-core` are above the 18,000 warning
-2. **Run `dev-standards generate` in the six workspaces that had the full layout** and review the diff. `lifeos-jobs` will be over the limit until its Notes shrink, and `lifeos-reporting` lists the missing repo `lifeos-mcp`
-3. **Move infra-dirthaven onto the ops base**: migrate it, set `standards: {base: ops, modules: [infra-ops]}` in its `repo-standards.yaml`, `generate`, then clean the Python leftovers out of its README and ARCHITECTURE
+0. **Finish the `dev-standards refresh` rollout** (session `2026-12-26-automated-standards-refresh`, Instructions 11-12): the report-only check runs at 23:30 since 2026-12-27. After two clean weeks (2027-01-10) decide on the unattended push, and run it from `~/runtime/dev-standards`, because an untracked draft in the working checkout stops a refresh. Add the job `standards_refresh_check` to the lifeos-jobwatch config. Decide whether `lifeos-jobwatch` and `llm-stack` join `managed.yaml`; `llm-stack` has drift
+1. **Review the rule list** for the session `2026-12-28-enforced-rules-smaller-context`: `standards/rules.yaml` and questions Q4 and Q5 are on the local branch `feature/rule-registry`
+2. **Run `dev-standards generate` in the workspaces with drift** (checked 2026-12-29) and review the diff: `lifeos-jobs`, `lifeos-mcp-rename` and `nspharma-concept-model` lack the delegation rule (the last has uncommitted work); `llm-infra`, `lifeos-codebase-session-modeling` and `local-coding-harness` need a small update. On 2027-01-10 count the commits with a `Delegated-Model` trailer (session `2026-12-27-delegation-rule`)
+3. **Delete `scripts/refresh-dev-standards.sh`**: no `AGENTS.md` in `~/develop` has the legacy header any more (checked 2026-12-29). Check other checkouts first, and keep the tag `legacy-claude-v1` until then
 4. **Remove the `rich<14` upper-bound pin** from `pyproject.toml` and the `setup-project.sh` heredoc
-5. **Adopt the registry on real repos and schedule it** — `dev-standards registry add <repo>` per repo (this regenerates via the LLM; decide whether to seed from the existing `~/Projects` files instead), point `registry_dir` at `~/.repository_registry`, then schedule a weekly `registry refresh` under `run_uv_script.sh`. Point the Mermaid flowchart script at the hub's `registry.yaml`
+5. **Finish adopting the registry and schedule it**: the hub `~/.repository_registry` links to seven repos' own files, and `registry_dir` points at it. Run `dev-standards registry add <repo>` for the others (this regenerates via the LLM; decide whether to seed from the existing files instead), then schedule a weekly `registry refresh`. Point the Mermaid flowchart script at the hub's `registry.yaml`
 6. **Add automated tests for `setup-project.sh`** — `--dry-run` is covered by `tests/test_repo_target.py`; a real run (venv, `git push` to a local bare repo) is still only checked by hand
 7. **Verify AGENTS.md auto-discovery** in Cursor/Windsurf/Cline/Codex before creating any tool-specific bridge file beyond `CLAUDE.md` — deferred from the `AGENTS.md` migration session, still unverified
 8. **Convert legacy `[topic]-baseline.md` specs to ADRs** per downstream project, when convenient — deliberately not done in the ADR adoption session
-9. **Repair `llm-stack/AGENTS.md`** (see Technical Debt), then run `project new` for the next real project and compare with the 2026-12-16 dry-run plan
+9. **Run `project new` for the next real project** and compare with the 2026-12-16 dry-run plan
 10. **Ingest `validate --format json` reports into Neo4j** — no session planned yet
 
 ## Technical Debt
 
-- Unmigrated repos get no rule updates: `refresh-dev-standards.sh` reads the frozen tag `legacy-claude-v1`. Delete the script when the last legacy header is gone
-- Tools that read Next Steps or the Review Log from a repo's `AGENTS.md` (`lifeos-mcp`'s strategic review, for one) must also read `docs/STATUS.md` and `.session/archive/` once a repo is migrated
+- Tools that read Next Steps or the Review Log from a repo's `AGENTS.md` (`lifeos-synaptex`'s strategic review, for one) must also read `docs/STATUS.md` and `.session/archive/` once a repo is migrated
 - `setup-project.sh` needs the whole checkout beside it; downloading the one file no longer works
 - `scripts/setup-project.sh:236` — `git clone ... 2>/dev/null` silently swallows errors; failure and dry-run produce the same message
 - `pyproject.toml:17` — `rich>=13.0,<14.0` upper-bound pin contradicts our own convention (use `>=` lower bounds only)
@@ -28,14 +27,13 @@
 - `dev_standards/main.py`'s `run` stub is still a placeholder command
 - The user's existing `~/Projects/*_registry.yaml` data has not been migrated into the repos or the hub (misnamed `lkifeos_schemata_registry.yaml`; `lifeos-embeddings`/`lifeos-jobwatch` aggregate-only; `datasource-graph-analyzer` per-repo only), and their hand-run `gemini` scripts fail because the CLI rejects their account tier (see `.session/2026-09-20-repo-registry-generator.md`)
 - This repo's older `.session/` files are legacy (no frontmatter); `session-lint .session/` reports them as info. Converting them is the separate legacy-backfill project (sidecars), not a hand edit
-- `lifeos-mcp/lifeos_mcp/services/strategic_review.py` `_PROJECT_CONTEXT_CYPHER` matches the project doc by `toLower(claude.name) = 'claude.md'`; the graph holds `AGENTS.md` for migrated repos, so `claudeContent` goes null for every migrated project. Fix belongs in `lifeos-mcp` (match `agents.md`, falling back to `claude.md`)
+- `lifeos-synaptex/lifeos_synaptex/services/strategic_review.py` `_PROJECT_CONTEXT_CYPHER` matches the project doc by `toLower(claude.name) = 'claude.md'`; the graph holds `AGENTS.md` for migrated repos, so `claudeContent` goes null for every migrated project. Fix belongs in `lifeos-synaptex` (match `agents.md`, falling back to `claude.md`)
 - Workspaces are only as current as their last `dev-standards generate`; nothing re-renders `~/workspaces/*` after dev-standards changes (the same pull model as `refresh-dev-standards.sh`)
 - Nothing enforces `session-lint` at close (no pre-commit hook or CI); adherence relies on the Closing a Session step
 - `setup-project.sh` scaffolds Python projects only, by design (ADR-0002); ops repos are scaffolded by `dev-standards project new --base ops`. Run directly, the script still defaults to `~/Projects` (set `PROJECTS_DIR` to match a workspace's `repos_root`)
 - The ops layout is described twice: `standards/canonical/detailed/ops-project.md` (text) and `dev_standards/project/ops_scaffold.py` (files). Nothing checks that they agree
 - A registry file written by `project new` from `--purpose` has no `generated_from` hash, so the next `registry refresh` regenerates it through the LLM. Intended (the repo's docs are richer by then), but it means `--purpose` is a seed, not a pinned value
 - `tests/test_project_cli.py` fakes `setup-project.sh` for the python path; the real script was compared by hand once (session check C5). Same gap as Next Step 5
-- `llm-stack/AGENTS.md` (other repo) lost its whole ops base and its `## Project-Specific` heading in its first commit `a9c472b` (line 2 is a truncated `<!-- Do not edit above ## Project-Specific` comment), so `refresh-dev-standards.sh` would abort there. Needs a hand repair in llm-stack: restore the heading, then refresh
 - `standards/canonical/detailed/infra-ops.md`'s Pi-hole v6 details (`pihole.toml`, `pihole-FTL --config`) were written from knowledge, not checked against a live v6 host; the module tells agents to confirm with `pihole -v` / `pihole -h` first
 - agy's MCP write policy holds only when agy is started with `.agents/agy/launch.sh`; Copilot has no workspace-level tool deny at all (ADR-0004)
 - The `copilot` adapter is built from VS Code's docs and has not been run in VS Code. The docs don't say which folder's `.mcp.json` a multi-root window reads

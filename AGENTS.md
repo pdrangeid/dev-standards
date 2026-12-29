@@ -162,6 +162,7 @@ put them into other repos. It uses its own compact layout (`repo-standards.yaml`
   hand edit, an option is missing: add the option.
 - `validate` is pre-approved in agent settings, so it must stay read-only.
 - After changing the session models, run `uv run session-schema export --out schemas/` and
-  commit both. A schema change means `schema_version: 2`, never an edit to v1.
+  commit both. A schema change means `schema_version: 2`, unless every valid v1 file stays valid
+  with the same meaning (a wider pattern, for example): that may be made in v1 (ADR-0007).
 - Never move or delete the tag `legacy-claude-v1` while a repo still has the legacy header.
 - More detail per module: `docs/dev-notes.md`.

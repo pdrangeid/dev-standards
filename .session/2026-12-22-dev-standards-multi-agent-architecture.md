@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-22-dev-standards-multi-agent-architecture
 title: Multi-agent dev-standards architecture (umbrella plan, Phases 1–3)
-status: draft
+status: complete
 status_reason: null
 created: 2026-12-22
 repos:
@@ -79,8 +79,18 @@ Constraints across all three phases:
 ## Ledger
 
 ```yaml session-ledger
-runs: []
-outcome: null
+runs:
+  - date: 2026-12-29
+    surface: claude-code-cli@cranston-llm
+    summary: >-
+      Closed the plan. Phases 1-3 were done in their own sessions, whose ledgers hold the commits, and
+      a Phase 4 session was added for single repos.
+    commits: []
+outcome:
+  status: met
+  note: >-
+    C1-C3 pass. C3 rests on check C5 of the Phase 3 session. On 2026-12-29 the pilot has no FAIL for
+    claude or agy, and one WARN: a standard changed since its last generate.
 decisions:
   - id: D1
     status: accepted
@@ -121,10 +131,13 @@ findings: []
 checks:
   - id: C1
     text: Phase 1 complete and merged to develop.
+    result: pass
   - id: C2
     text: Phase 2 complete and merged to develop.
+    result: pass
   - id: C3
     text: Phase 3 complete and merged to develop; pilot workspace passes conformance.
+    result: pass
 debt: []
 blockers: []
 produced: []

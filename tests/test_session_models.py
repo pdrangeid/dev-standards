@@ -175,9 +175,43 @@ def test_check_defaults_to_pending_and_pass_value_is_pass():
 
 
 @pytest.mark.parametrize(
-    "surface", ["claude-code-cloud", "web", "human", "claude-code-ide@cranston-llm"]
+    "surface",
+    [
+        "claude-code-cloud",
+        "web",
+        "human",
+        "claude-code-ide@cranston-llm",
+        "claude-code-cli@cranston-llm",
+        "agy-cli@cranston-llm",
+        "agy-ide@cranston-llm",
+        "agy-app@workstation",
+        "copilot-ide@host",
+        "copilot-cloud",
+    ],
 )
 def test_surfaces(surface):
     SessionLedger.model_validate(
         {"runs": [{"date": "2026-09-25", "surface": surface, "summary": "s"}]}
     )
+
+
+@pytest.mark.parametrize(
+    "surface",
+    [
+        "vim",
+        "agy",
+        "agy@host",
+        "agy-cli",
+        "agy-cli@",
+        "AGY-cli@host",
+        "-cli@host",
+        "agy-web@host",
+        "agy-cloud@host",
+        "agy-cli@host\n",
+    ],
+)
+def test_surfaces_rejected(surface):
+    with pytest.raises(ValidationError, match="surface"):
+        SessionLedger.model_validate(
+            {"runs": [{"date": "2026-09-25", "surface": surface, "summary": "s"}]}
+        )
