@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-27-multi-agent-surface-schema
 title: Support non-Claude runtimes in session-ledger runs[].surface schema
-status: draft
+status: complete
 status_reason: null
 created: 2026-12-27
 repos:
@@ -111,43 +111,73 @@ Affected files:
 ## Ledger
 
 ```yaml session-ledger
-runs: []
-outcome: null
+runs:
+  - date: 2026-12-29
+    surface: claude-code-cli@cranston-llm
+    summary: >-
+      Widened Surface in v1 to any agent slug, exported the schema, added accepted and rejected
+      cases, and updated the versioning rule in AGENTS.md and docs/dev-notes.md.
+    commits: [dev-standards@c612b69]
+outcome:
+  status: met
+  note: C1-C4 pass.
 decisions:
   - id: D1
     text: Preserve all existing valid v1 surfaces (web, human, claude-code-cloud, claude-code-(ide|cli)@<host>) and continue rejecting unstructured bare strings like 'vim' or 'agy'.
     status: accepted
     origin: user
+  - id: D2
+    text: >-
+      The wider pattern is made in v1. Every valid v1 file stays valid with the same meaning, so it
+      needs no schema_version 2. Any other schema change still does.
+    status: accepted
+    origin: user
+    answers: ["#Q1"]
+  - id: D3
+    text: Any agent slug that fits the pattern is accepted. There is no list of known agents.
+    status: accepted
+    origin: user
+    answers: ["#Q2"]
 questions:
   - id: Q1
     text: Should widening Surface be a strictly additive backwards-compatible v1 update (re-exporting session-ledger.v1.schema.json so existing v1 multi-agent sessions pass), or a schema_version 2 bump per ADR-0001?
-    status: open
+    status: resolved
     required_before: Instruction 2
   - id: Q2
     text: Use the generic agent-slug regex (future-proof for any adapter) or a strict allowlist of known agent prefixes (claude-code|agy|copilot)?
-    status: open
+    status: resolved
     required_before: Instruction 2
 findings:
   - id: F1
     kind: bug
     text: "Carried from llm-infra/2026-12-24-muse-glimmer-onboarding#F8: session-lint rejects runs.0.surface 'agy-cli@cranston-llm' under v1 ledger-schema because Surface only allows Claude surfaces, web, and human."
+  - id: F2
+    kind: confirmation
+    text: >-
+      codebase-graph-analyzer, lifeos-core, lifeos-schemata, lifeos-synaptex and lifeos-ingestor hold no
+      copy of the old pattern in code or schemas. One analyzer test fixture quotes it as text.
+  - id: F3
+    kind: drift
+    text: >-
+      The commands in C2 and C3 need the dev extra when the venv lacks it (uv run --extra dev pytest).
+      They were run that way.
 checks:
   - id: C1
     text: Exported JSON Schema matches Pydantic models (no schema drift)
     command: uv run session-schema export --out schemas/ && uv run pytest tests/test_schema_drift.py
-    result: pending
+    result: pass
   - id: C2
     text: Full pytest suite passes including new multi-agent positive and negative surface tests
     command: uv run pytest
-    result: pending
+    result: pass
   - id: C3
     text: Ruff and Black checks pass cleanly
     command: uv run ruff check . && uv run black --check .
-    result: pending
+    result: pass
   - id: C4
     text: session-lint passes with 0 errors on both dev-standards/.session/ and llm-infra/.session/ (including 2026-12-24-muse-glimmer-onboarding.md)
     command: uv run session-lint .session/ && uv run session-lint ~/workspaces/llm-infra/.session/
-    result: pending
+    result: pass
 debt: []
 blockers: []
 produced: []
