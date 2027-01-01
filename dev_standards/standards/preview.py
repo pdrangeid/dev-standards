@@ -18,6 +18,8 @@ class State(StrEnum):
     add = "add"  # its files match, and the repo does not have it
     unmatched = "unmatched"  # the repo has it, and no file matches
     manual = "manual"  # the repo has it, and its trigger is manual
+    # The config excludes it, and the config or the files would select it.
+    excluded = "excluded"
 
 
 @dataclass(frozen=True)
@@ -51,11 +53,18 @@ def preview_repo(library: Path, root: Path) -> list[Row]:
     matches = {
         match.standard_id: match for match in match_repo(load_library(library), root)
     }
+    excluded = {e.standard for e in target.standards.exclude}
     rows: list[Row] = []
     for standard in load_library(library):
         standard_id = standard.meta.id
         match = matches.get(standard_id)
-        if match is not None:
+        if standard_id in excluded:
+            if match is not None:
+                rows.append(Row(standard_id, State.excluded, match.reason, match.file))
+            elif standard_id in chosen:
+                rows.append(Row(standard_id, State.excluded, None, None))
+            # Nothing would select it: no row.
+        elif match is not None:
             state = State.has if standard_id in chosen else State.add
             rows.append(Row(standard_id, state, match.reason, match.file))
         elif standard_id in chosen:

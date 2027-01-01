@@ -36,7 +36,6 @@ from dev_standards.standards.render import (
     GENERATED_MARK,
     TEMPLATE_NAME,
     render_bootstrap,
-    select_standards,
 )
 
 from .manifest import MANIFEST_NAME, Manifest, changed_sources, digest, load_manifest
@@ -48,6 +47,7 @@ from .models import (
     WorkspaceError,
 )
 from .registry import lookup_purpose
+from .selection import chosen_standards
 
 logger = logging.getLogger(__name__)
 
@@ -266,15 +266,11 @@ class _Parts:
     detail_sources: dict[str, tuple[str, Path]]  # output path -> (label, file)
 
 
-def _parts(ws: Workspace | RepoTarget, library: Path, agents: Sequence[str]) -> _Parts:
+def _parts(
+    ws: Workspace | RepoTarget, root: Path, library: Path, agents: Sequence[str]
+) -> _Parts:
     """Compact AGENTS.md body and detailed files, from the canonical standards."""
-    chosen = select_standards(
-        library,
-        scope=ws.scope,
-        base=ws.standards.base,
-        modules=ws.standards.modules,
-        agents=agents,
-    )
+    chosen = chosen_standards(ws, root, library, agents)
     body, details = render_bootstrap(library, chosen, graph_access=graph_access(ws))
     label = {
         s.path: f"standards/{s.path.relative_to(library).as_posix()}" for s in chosen
@@ -460,7 +456,7 @@ def _plan(
     selected = list(agents if agents is not None else ws.agents.enabled)
     kept = set(ws.agents.enabled) - set(selected)
     old = load_manifest(root) or Manifest()
-    parts = _parts(ws, library, selected)
+    parts = _parts(ws, root, library, selected)
     plan: dict[str, Desired] = {"AGENTS.md": _agents_md(ws, root, parts.body)}
     if not ws.is_repo:
         plan[".mcp.json"] = dump_json({"mcpServers": ws.mcp_servers(root)})
