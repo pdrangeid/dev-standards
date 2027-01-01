@@ -3,7 +3,6 @@
 import subprocess
 
 import pytest
-from dev_standards.workspace.selection import chosen_standards, repo_matches
 from pydantic import ValidationError
 
 from dev_standards.conformance.checks import _standards
@@ -12,6 +11,7 @@ from dev_standards.standards.models import StandardsError
 from dev_standards.standards.preview import State, preview_repo
 from dev_standards.workspace.models import Standards, load_target
 from dev_standards.workspace.render import apply_plan, diff_plan, plan_render
+from dev_standards.workspace.selection import chosen_standards, repo_matches
 
 ROOT = default_root()
 SHELL = "docs/standards/ops-shell.md"

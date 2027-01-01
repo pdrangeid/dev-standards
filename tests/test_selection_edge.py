@@ -3,13 +3,13 @@
 import subprocess
 
 import pytest
-from dev_standards.workspace.selection import chosen_standards, repo_matches
 
 from dev_standards.conformance.checks import _standards
 from dev_standards.standards.library import default_root, load_library
 from dev_standards.standards.preview import State, preview_repo
 from dev_standards.workspace.models import WorkspaceError, load_target
 from dev_standards.workspace.render import plan_render
+from dev_standards.workspace.selection import chosen_standards, repo_matches
 
 ROOT = default_root()
 
