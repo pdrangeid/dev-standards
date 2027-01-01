@@ -645,6 +645,7 @@ checks:
   - id: C4
     text: The contradiction report finds F1-F4 without being told about them
     result: fail
+    reason: The first run found F2, F3 and F4, and missed F1 (F18). A second run with a changed prompt is pending.
   - id: C5
     text: No standard that reaches a new repo contradicts another standard that repo has
     result: pending
