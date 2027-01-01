@@ -623,6 +623,13 @@ findings:
     text: >-
       llm-stack is on the ops base, has three Python files and no pyproject.toml, and would get eight
       Python standards, the always-loaded delegation and parsed-log rules among them.
+  - id: F18
+    kind: bug
+    text: >-
+      The first contradiction review (35 entries, tools/contradiction-review/reports/2027-01-01-run-1.md) found
+      F2, F3 and F4 but missed F1, and named branches as a subject without findings. So C4 failed. The prompt
+      got a second pass for absolute words, and a second run on the same standards follows. That run is weaker
+      evidence, because the prompt was changed after the miss.
 checks:
   - id: C1
     text: >-
@@ -637,7 +644,7 @@ checks:
     result: pass
   - id: C4
     text: The contradiction report finds F1-F4 without being told about them
-    result: pending
+    result: fail
   - id: C5
     text: No standard that reaches a new repo contradicts another standard that repo has
     result: pending

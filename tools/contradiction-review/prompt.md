@@ -31,6 +31,11 @@ compare the exact words. Then go through the subjects once more across all files
 drivers, writing values into queries, types and syntax, dependencies and versions, secrets and configuration, logging,
 tests, docs, templates and generated files, who decides or approves.
 
+Then make one more pass for absolute words: all, every, only, always, never, no. For each such statement, look for a
+sentence that permits, describes or assumes a case outside it. Look in the same list and the next sentence first: a
+pair that stands close together reads as one rule and is easily missed. An exception counts as named only if the
+absolute statement itself points to it. Do not write that you found nothing in a subject before this pass.
+
 Read only the folder you were given. Do not look at other files, the history or other sessions, and do not guess what
 the answer is supposed to be.
 
