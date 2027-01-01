@@ -66,7 +66,8 @@ Do not parse these blocks with regex beyond locating them, and do not add a stor
   pre-commit hook or CI check enforces it yet. Adherence depends on the agent
   following `AGENTS.md`.
 - A schema change is a versioned event: `schema_version: 2` means new exported
-  schema files, and the linter must keep reading v1.
+  schema files, and the linter must keep reading v1. (Amended by ADR-0007: a change
+  that only widens the schema stays in v1.)
 
 ## Revisit Triggers
 

@@ -26,10 +26,14 @@ ItemRef = Annotated[
 CommitRef = Annotated[
     str, StringConstraints(pattern=rf"^{REPO_NAME}@[0-9a-f]{{7,40}}$")
 ]
+# "web", "human", "<agent>-cloud" or "<agent>-(cli|ide|app)@<host>", for any agent
 Surface = Annotated[
     str,
     StringConstraints(
-        pattern=r"^(?:claude-code-cloud|web|human|claude-code-(?:ide|cli)@[a-z0-9.-]+)$"
+        pattern=(
+            r"^(?:web|human|[a-z][a-z0-9-]*-cloud"
+            r"|[a-z][a-z0-9-]*-(?:cli|ide|app)@[a-z0-9.-]+)$"
+        )
     ),
 ]
 LabelName = Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Za-z0-9]*$")]

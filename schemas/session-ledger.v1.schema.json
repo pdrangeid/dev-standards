@@ -465,7 +465,7 @@
           "type": "string"
         },
         "surface": {
-          "pattern": "^(?:claude-code-cloud|web|human|claude-code-(?:ide|cli)@[a-z0-9.-]+)$",
+          "pattern": "^(?:web|human|[a-z][a-z0-9-]*-cloud|[a-z][a-z0-9-]*-(?:cli|ide|app)@[a-z0-9.-]+)$",
           "title": "Surface",
           "type": "string"
         },

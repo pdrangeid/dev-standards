@@ -56,3 +56,7 @@ Completed `.session/2026-12-23-dev-standards-phase4-single-repo-and-cleanup.md`.
 **2026-12-26 — Session-start briefing step in the bootstrap standard**
 
 The context-loading list now tells an agent with the lifeos-synaptex `get_briefing` tool to call it once at session start (brief by default), to ask for more only when the task needs it, and to go on without it when the tool or the scope is missing. Adds about 425 bytes to each `AGENTS.md`; a repo that has not been rendered again gets a `WARN` from `validate`. Workspace session `lifeos-codebase-session-modeling/2026-12-23-context-loop-phase2b-session-start`.
+
+**2026-12-29 — Any agent in `runs[].surface`; multi-agent umbrella plan closed**
+
+Completed `.session/2026-12-27-multi-agent-surface-schema.md`. `session-lint` rejected sessions run with agy or Copilot, because the pattern named only Claude surfaces. It now accepts `<agent>-cloud` and `<agent>-(cli|ide|app)@<host>` for any agent. This was made in v1, since every valid file stays valid; `AGENTS.md` and `docs/dev-notes.md` now state that exception to the versioning rule (ADR-0007). Also closed the umbrella plan `.session/2026-12-22-dev-standards-multi-agent-architecture.md`, whose phases were all done, and removed finished items from `docs/STATUS.md`.
