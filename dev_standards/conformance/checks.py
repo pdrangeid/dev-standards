@@ -11,7 +11,6 @@ from pathlib import Path
 from dev_standards.adapters import ADAPTERS
 from dev_standards.adapters.base import AgentAdapter, run_command
 from dev_standards.adapters.models import CapabilitySupport
-from dev_standards.standards.library import load_library
 from dev_standards.standards.models import LoadMode, StandardsError
 from dev_standards.standards.render import FAIL_BYTES, size_status
 from dev_standards.workspace.generate import kind, library_dir, portability_problems
@@ -22,6 +21,7 @@ from dev_standards.workspace.models import (
     load_target,
 )
 from dev_standards.workspace.render import Drift, diff_plan, plan_render
+from dev_standards.workspace.selection import chosen_standards
 
 from .models import CheckResult, CheckStatus, EnvironmentReport
 
@@ -139,11 +139,8 @@ def _standards(ws: Target, root: Path, library: Path) -> list[CheckResult]:
     try:
         chosen = [
             s
-            for s in load_library(library)
+            for s in chosen_standards(ws, root, library, ws.agents.enabled)
             if s.meta.load_mode is LoadMode.on_demand
-            and s.selected(
-                ws.scope, ws.standards.base, ws.standards.modules, ws.agents.enabled
-            )
         ]
     except StandardsError as e:
         return [_check("standards.library", FAIL, str(e))]

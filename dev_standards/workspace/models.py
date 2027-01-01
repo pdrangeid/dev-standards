@@ -167,6 +167,22 @@ class Mcp(BaseModel):
     servers: list[McpServer] = Field(default_factory=list)
 
 
+class Exclusion(BaseModel):
+    """One entry of ``standards.exclude``: a standard the config drops."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    standard: str
+    reason: str
+
+    @field_validator("reason")
+    @classmethod
+    def _reason_needed(cls, v: str) -> str:
+        if not v.strip():
+            raise ValueError("standards.exclude: reason must not be empty")
+        return v
+
+
 class Standards(BaseModel):
     """Which canonical standards the target gets."""
 
@@ -174,6 +190,8 @@ class Standards(BaseModel):
 
     base: str = DEFAULT_BASE
     modules: list[str] = Field(default_factory=list)  # base + workspace are implicit
+    # Standards dropped whatever selected them: the config or the repo's files.
+    exclude: list[Exclusion] = Field(default_factory=list)
     # The only layout. The key stays valid because existing files set it.
     layout: Literal["bootstrap"] = "bootstrap"
 
@@ -201,6 +219,15 @@ class Standards(BaseModel):
             raise ValueError(
                 f"{sorted(implicit)} are always included; do not list them"
             )
+        return v
+
+    @field_validator("exclude")
+    @classmethod
+    def _unique_excludes(cls, v: list[Exclusion]) -> list[Exclusion]:
+        ids = [e.standard for e in v]
+        dupes = sorted({i for i in ids if ids.count(i) > 1})
+        if dupes:
+            raise ValueError(f"standards.exclude lists a standard twice: {dupes}")
         return v
 
 
