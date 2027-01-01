@@ -10,6 +10,7 @@ module: manifest-analyzer
 order: 160
 summary: Manifest-first extraction, URIs, confidence tracking and unresolved assets.
 read_when: Changing a manifest-based analyzer or its exporters
+trigger: manual
 ---
 # Manifest analyzer
 

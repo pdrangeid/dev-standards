@@ -7,6 +7,7 @@ load_mode: bootstrap
 section: principles
 order: 10
 summary: Secrets, configuration, failure handling, honesty about scope and documentation.
+trigger: always
 ---
 - Never hardcode paths, credentials or environment values in source code or scripts.
   Secrets live only in gitignored `.env` files; commit an `.env.example` with names only.

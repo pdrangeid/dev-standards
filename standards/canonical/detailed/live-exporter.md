@@ -10,6 +10,7 @@ module: live-exporter
 order: 150
 summary: Driver handling, export profiles, amplifier payload and schema governance.
 read_when: Changing the strategic exporter
+trigger: manual
 ---
 # Strategic exporter (live)
 

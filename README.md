@@ -183,6 +183,8 @@ description: One line for the top of AGENTS.md.
 standards:
   base: python          # python (default) | ops — shell scripts, host / network config, runbooks
   modules: [neo4j]
+  exclude:              # optional; drops a standard, whatever selected it
+    - {standard: std-ops-shell, reason: One vendored script that is never edited here}
 agents:
   enabled: [claude]     # default; also agy, copilot
 ```
@@ -193,10 +195,15 @@ dev-standards generate --check    # report drift and its cause, write nothing; e
 dev-standards validate            # is this repo set up for the agent I am using?
 ```
 
+The repo's tracked files select standards too: each standard has a `trigger` (paths, imports, shebangs or
+dependencies), and a repo with a `.cypher` file gets the Neo4j standard without the module. `generate --check` names the
+file that brought a new standard in, and `dev-standards standards triggers <repo>` previews it. A workspace only follows
+its config.
+
 | File | Content | Yours to edit? |
 |---|---|---|
 | `AGENTS.md` | Compact rules every session loads, pointers to the rest, then `## Project-Specific` | Only outside the `<!-- BEGIN/END GENERATED: name -->` regions |
-| `docs/standards/*.md` | Detailed standards for the base and modules, read on demand | No; removed when no longer selected |
+| `docs/standards/*.md` | Detailed standards for the base, the modules and the repo's files, read on demand | No; removed when no longer selected |
 | `docs/STATUS.md` | Next Steps and Technical Debt | Yes; created if missing |
 | `.session/archive/review-log-<year>.md` | Review Log, appended directly | Yes |
 | `CLAUDE.md` | The `@AGENTS.md` import | Yes; only that line is ensured |
@@ -597,7 +604,7 @@ a Pydantic model (`dev_standards/standards/models.py`):
 
 ```sh
 # Preferred
-uv run dev-standards standards lint                  # schema, agent neutrality, tier markers
+uv run dev-standards standards lint                  # schema, agent neutrality, tier markers, rules.yaml
 uv run dev-standards standards size path/to/AGENTS.md  # warn > 18,000 bytes, exit 1 at >= 24,000
 
 # Fallback (venv activated)

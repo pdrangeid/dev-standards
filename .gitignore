@@ -44,3 +44,6 @@ Thumbs.db
 # Activation helpers
 activate_env.sh
 activate_env.ps1
+
+# Rule explorer: built by tools/rule-explorer/build_data.py
+tools/rule-explorer/data.json

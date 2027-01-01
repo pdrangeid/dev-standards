@@ -1,9 +1,11 @@
 """Canonical standards: schema, library lint, bootstrap rendering, size budget."""
 
+import re
 import shutil
 from pathlib import Path
 
 import pytest
+import yaml
 from pydantic import ValidationError
 from typer.testing import CliRunner
 
@@ -114,6 +116,35 @@ def test_agent_names_are_rejected_in_canonical_text(repo, name):
 def test_unknown_tier_marker_is_rejected(repo):
     _append(repo / "standards/canonical/detailed/neo4j.md", "\n- Rule _(maybe)_\n")
     assert any("unknown tier marker" in p for p in lint_library(repo / "standards"))
+
+
+def test_standard_without_a_trigger_is_rejected(repo):
+    path = repo / "standards/canonical/detailed/llm.md"
+    lines = path.read_text().splitlines()
+    path.write_text("\n".join(x for x in lines if not x.startswith("trigger:")))
+    (problem,) = lint_library(repo / "standards")
+    assert "llm.md" in problem and "no trigger" in problem
+
+
+def test_shared_rule_code_names_no_agent():
+    """Rules, triggers and their list serve every runtime alike (session D1)."""
+    names = re.compile(r"claude|antigravity|\bagy\b|copilot|gemini|codex", re.I)
+    package = ROOT.parent / "dev_standards/standards"
+    for name in (
+        "rules.py",
+        "triggers.py",
+        "rule_text.py",
+        "rules_for.py",
+        "rules_cli.py",
+        "preview.py",
+    ):
+        assert not names.search((package / name).read_text()), name
+    book = yaml.safe_load((ROOT / "rules.yaml").read_text())["rules"]
+    for standard, rules in book.items():
+        if standard.startswith("std-agent-"):
+            continue
+        for rule in rules:
+            assert not names.search(str(rule)), rule["id"]
 
 
 def test_file_in_wrong_folder(repo):

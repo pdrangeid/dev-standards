@@ -9,14 +9,14 @@ load_mode: on-demand
 order: 90
 summary: Branch roles, promotion gates, merge style and tagging.
 read_when: Branching, merging, tagging or pushing
+trigger: always
 ---
 # Git workflow and base prohibitions
 
 ## Branches and promotion
 
-- One branch per feature. `main` is stable, `develop` is integration, and all active
-  work happens on `feature/*` branches.
-- Agents may commit freely on `feature/*` and `develop`.
+- One branch per feature. `main` is stable and `develop` is integration. Work happens on
+  `feature/*` branches. `develop` takes merges, plus small session or docs commits.
 - Merging or pushing to `main` is always a deliberate human action. An agent never does
   it and is never asked to.
 - Use `--no-ff` merges to preserve branch history.

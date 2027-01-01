@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rule explorer</title>
+<meta name="claude:search" content="Explorer for coding standards: every rule with its full text, what enforces it, and which repos have which standard. Search and filter rules, assign standards to three repos as an expected answer, and leave feedback on any rule, standard or repo. Green header, white working area. Also: rule registry, governance dashboard, standards matrix.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a1a17);--ink:light-dark(#10231f,#e9f2ee);--soft:light-dark(#50645e,#a3b8b1);--line:light-dark(#d5dedb,#27403a);--field:light-dark(#f1f6ea,#11271f);--green:light-dark(#00463c,#00362e);--act:light-dark(#00594c,#b9dc8f);--onact:light-dark(#fff,#0a1a17);--lime:#e6f5c8;--hot:light-dark(#c43a22,#ff8a74)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.1;margin:0}
+h1{font-size:clamp(30px,4.6vw,46px);max-width:22ch}h2{font-size:26px}h3{font-size:18px;line-height:1.3}
+p{margin:0;max-width:70ch}
+.band{padding-inline:max(5vw,16px)}.in{max-width:1240px;margin:auto}
+header{background:var(--green);color:#fff;padding-block:32px 0}
+header p{color:var(--lime);margin-top:12px}
+.bar{display:flex;gap:3px;margin:24px 0 10px;height:64px}
+.bar button{border:0;border-radius:0;padding:0;min-height:0;background:var(--lime);min-width:10px}
+.bar button.todo{background:#5f9183}.bar button.hot{background:#ff6f59}
+.bar button:hover{opacity:.8}
+.key{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:14px;color:#fff}
+.key button{background:none;border:0;color:inherit;padding:6px 0;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.key i{display:inline-block;width:11px;height:11px;margin-right:6px}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:20px}
+nav a{flex:none;color:#fff;text-decoration:none;padding:12px 16px;font-weight:600}
+nav a[aria-current]{background:var(--bg);color:var(--ink)}
+main{padding-block:28px 72px}
+button,select,input,textarea{font:inherit;font-size:16px;color:inherit;border-radius:6px}
+button{cursor:pointer;min-height:44px;padding:8px 14px;border:1px solid var(--line);background:var(--bg)}
+button.go{background:var(--act);color:var(--onact);border-color:var(--act);font-weight:600}
+button:disabled{opacity:.5;cursor:default}
+select,input[type=search],textarea{min-height:44px;padding:8px 10px;border:1px solid var(--line);background:var(--bg);width:100%}
+textarea{min-height:92px;resize:vertical}
+:focus-visible{outline:3px solid #ff6f59;outline-offset:2px}
+label{font-size:14px;font-weight:500}
+.filters{display:grid;grid-template-columns:2fr repeat(3,1fr);gap:12px;margin-bottom:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.count{color:var(--soft);font-size:15px;flex:1}
+.std{margin-top:32px}.std>p{color:var(--soft);margin:4px 0 8px}
+.rule{border-top:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:8px 28px}
+.rule .t{white-space:pre-wrap;overflow-wrap:anywhere}
+.meta{font-size:14px;color:var(--soft);display:grid;gap:3px;align-content:start}
+.meta b{color:var(--ink);font-weight:600}.meta .no{color:var(--hot);font-weight:600}
+code{font:.9em ui-monospace,Menlo,Consolas,monospace;background:var(--field);padding:1px 4px;border-radius:3px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--field);padding:10px;margin:8px 0;white-space:pre}
+.link{border:0;background:none;padding:4px 0;min-height:32px;color:var(--act);text-decoration:underline;text-underline-offset:3px;text-align:left;font-size:14px}
+.fb{grid-column:1/-1;background:var(--field);padding:16px;display:grid;gap:10px;border-radius:6px}
+.note{border-left:0;background:var(--field);padding:10px 14px;border-radius:6px;font-size:15px;grid-column:1/-1;overflow-wrap:anywhere}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:middle}
+td.c,th.c{text-align:center}
+.matrix th.c span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-weight:500;max-height:210px}
+.matrix td.c{min-width:38px;padding:0}
+.matrix .name{position:sticky;left:0;background:var(--bg);white-space:nowrap}
+.dot{display:inline-block;width:16px;height:16px;border-radius:3px;background:var(--act)}
+.dot.mod{background:#ff6f59}.dot.base{background:light-dark(#6fa294,#5f9183)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chips button[aria-pressed=true]{background:var(--act);color:var(--onact);border-color:var(--act);font-weight:600}
+.chips small{font-size:13px;opacity:.8}
+.pick{width:100%;margin-top:12px}.pick input{width:24px;height:24px;accent-color:var(--act)}.pick label{display:inline-grid;place-items:center;width:44px;height:44px}
+.pick td small{display:block;color:var(--soft);font-size:14px}
+.stat{min-height:24px;font-size:15px;color:var(--soft)}.stat.bad{color:var(--hot)}
+.gap{margin-top:20px}.sec{margin-top:8px;color:var(--soft)}
+@media(max-width:760px){.filters{grid-template-columns:1fr 1fr}.filters>:first-child{grid-column:1/-1}.rule{grid-template-columns:minmax(0,1fr)}.pick th.c{font-size:13px;overflow-wrap:anywhere}table{font-size:14px}.matrix .name{white-space:normal;width:34vw}}
+</style></head><body>
+<header class="band"><div class="in">
+<h1 id="head">Rule explorer</h1><p id="sub">Loading the rules…</p>
+<div class="bar" id="bar"></div><div class="key" id="key"></div>
+<nav id="nav"><a href="#rules">Rules</a><a href="#repos">Who has what</a><a href="#expected">Your three repos</a><a href="#feedback">Feedback</a></nav>
+</div></header>
+<main class="band"><div class="in">
+<section id="v-rules">
+ <div class="filters">
+  <div><label for="q">Search</label><input type="search" id="q" placeholder="Words, rule id or check"></div>
+  <div><label for="fs">Standard</label><select id="fs"></select></div>
+  <div><label for="fp">Held by</label><select id="fp"></select></div>
+  <div><label for="fr">Repo</label><select id="fr"></select></div>
+ </div>
+ <div class="row"><span class="count" id="count" aria-live="polite"></span><button id="clear">Clear filters</button></div>
+ <div id="list"></div><p class="gap"><button id="more" hidden>Show more rules</button></p>
+</section>
+<section id="v-repos" hidden><h2>Which standards each repo has today</h2>
+ <p class="sec">A standard arrives because every repo gets it, because of the repo's base, or because somebody listed a module by hand. Select a square to see the reason.</p>
+ <p class="sec" id="hid"></p><p class="stat" id="why" aria-live="polite"></p>
+ <div class="scroll"><table class="matrix" id="matrix"></table></div>
+ <div class="gap row"><div><label for="fbrepo">Feedback on a repo</label><select id="fbrepo"></select></div><button id="fbrepogo">Write feedback</button></div><div id="repofb" class="gap"></div>
+</section>
+<section id="v-expected" hidden><h2>What should three repos get?</h2>
+ <p class="sec">Choose three repos and tick every standard each one should have, from what you know about them. Don't look it up: your answers test the file triggers. What those repos have today stays hidden until you finish.</p>
+ <div class="chips" id="chips"></div><div id="pick"></div>
+ <div class="gap"><label for="pnote">Anything you were unsure about</label><textarea id="pnote"></textarea></div>
+ <div class="row gap"><button class="go" id="done">Finish</button><span class="stat" id="pstat" aria-live="polite"></span></div>
+</section>
+<section id="v-feedback" hidden><div class="row"><h2 style="flex:1">Feedback and topics to discuss</h2><select id="fst" aria-label="Show" style="width:auto"><option value="open">Open</option><option value="all">All</option></select></div>
+ <div id="genfb" class="gap"></div><div id="fblist" class="gap"></div>
+</section>
+</div></main>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const PL={'code':'Shared library','auto-fix':'A tool fixes it','check':'A tool or test checks it','review':'A reviewer looks for it','comment':'A comment in the code','on-demand':'Read in the detailed standard','agents-md':'Always loaded in AGENTS.md'};
+const KIND={wrong:'Governed the wrong way',wording:'Change the wording',discuss:"Let's discuss",ok:'Looks right'};
+// Repos named in the planning chat next to a trigger result, so a pick there is less blind.
+const SEEN=['codebase-graph-analyzer','control-plane-graph','datasource-graph-analyzer','dev-standards','lifeos-embeddings','lifeos-harness','lifeos-hostops','lifeos-ingestor','lifeos-schemata','lifeos-synaptex','llm-stack'];
+let D,S={},R={},db=null,dbState='wait',fb=[],shown=60,open=null,exp={repos:[],picks:{},note:'',done:false},expReady=false;
+const mem={get(k){try{return localStorage.getItem(k)||''}catch{return ''}},set(k,v){try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}};
+const orig=r=>r.repeats?R[r.repeats]:r;
+const group=r=>r.repeats?'repeat':r.status==='live'&&['check','code','auto-fix'].includes(r.placement)?'auto':r.exists&&r.status==='planned'?'idle':['check','code','auto-fix'].includes(r.placement)?'build':r.placement;
+const G={auto:'Enforced without anyone starting it',idle:'Check exists, but nothing runs it',build:'Check still to be built',review:'For a reviewer','on-demand':'Judgement, in a detailed standard','agents-md':'Judgement, always loaded',repeat:'Repeats another rule'};
+const regrouped=r=>!r.repeats&&(r.placement==='auto-fix'||group(r)==='idle');
+const md=t=>esc(t).split(/^[ \t]*```.*$/m).map((p,i)=>i%2?'<pre>'+p.replace(/^\n|\n$/g,'')+'</pre>':p.replace(/^\s*(?:[-*]|\d+\.)\s/,'').replace(/\n {2,3}(?=\S)/g,' ').replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>')).join('');
+
+function head(){
+ const own=D.rules.filter(r=>!r.repeats),n=k=>own.filter(r=>group(r)===k).length;
+ $('head').textContent=`${n('auto')} of ${own.length} rules hold without an agent remembering them`;
+ $('sub').textContent=`The rest depend on an agent or a reviewer, or on a check that nothing runs yet. ${D.rules.length-own.length} more only repeat another rule. Standards at ${D.commit}.`;
+ const ks=['auto','idle','build','review','on-demand','agents-md'];
+ $('bar').innerHTML=ks.map(k=>`<button data-g="${k}" class="${k==='auto'?'hot':['idle','build'].includes(k)?'':'todo'}" style="flex:${n(k)}" aria-label="${G[k]}: ${n(k)}" title="${G[k]}: ${n(k)}"></button>`).join('');
+ $('key').innerHTML=ks.map(k=>`<button data-g="${k}"><i style="background:${k==='auto'?'#ff6f59':['idle','build'].includes(k)?'#e6f5c8':'#5f9183'}"></i>${n(k)} ${G[k].toLowerCase()}</button>`).join('');
+}
+const opt=(v,t)=>`<option value="${esc(v)}">${esc(t)}</option>`;
+function options(){
+ $('fs').innerHTML=opt('','All standards')+D.standards.map(s=>opt(s.id,s.title+(s.load==='bootstrap'?' (always loaded)':''))).join('');
+ $('fp').innerHTML=opt('','Anything')+Object.entries(G).map(([k,v])=>opt(k,v)).join('')+opt('regrouped','Changed group in the conversion');
+ $('fr').innerHTML=opt('','Any repo')+D.repos.map(r=>opt(r.name,r.name)).join('');
+ $('fbrepo').innerHTML=D.repos.map(r=>opt(r.name,r.name)).join('');
+}
+const hidden=n=>!exp.done&&exp.repos.includes(n);
+const fbFor=(type,id)=>fb.filter(f=>f.type===type&&f.target===id);
+const notes=(type,id)=>fbFor(type,id).map(f=>`<div class="note"><b>${esc(KIND[f.kind]||f.kind)}</b>${f.status==='closed'?' (closed)':''}: ${esc(f.text)}${f.reply?`<br><b>Reply:</b> ${esc(f.reply)}`:''}</div>`).join('');
+const fkey=(t,i)=>'draft:'+t+':'+i;
+function form(type,id,label){const k=esc(type+':'+id);return `<form class="fb" data-type="${esc(type)}" data-id="${esc(id)}" data-label="${esc(label)}"><div><label for="k-${k}">What kind of feedback?</label><select id="k-${k}" name="kind">${Object.entries(KIND).filter(([v])=>type!=='general'||v==='discuss'||v==='wrong').map(([v,t])=>opt(v,t)).join('')}</select></div><div><label for="t-${k}">${esc(label)}</label><textarea id="t-${k}" name="text" placeholder="What should change, and why">${esc(mem.get(fkey(type,id)))}</textarea></div><div class="row"><button class="go">Save feedback</button><span class="stat" role="status"></span></div></form>`}
+function ruleHtml(r){const o=orig(r),g=group(r),has=D.repos.filter(p=>!hidden(p.name)&&p.has[r.std]).length;
+ return `<article class="rule" id="r-${esc(r.id)}"><div class="t">${md(r.text)}</div><div class="meta"><span><b>${esc(PL[o.placement])}</b></span><span class="${['idle','build'].includes(g)?'no':''}">${esc(G[g])}</span>${o.check?`<span>${esc(o.check)}</span>`:''}${r.repeats?`<button class="link" data-goto="${esc(r.repeats)}">Same as ${esc(r.repeats)}</button>`:''}<span>In ${has} repos · <code>${esc(r.id)}</code></span><button class="link" data-fb="${esc(r.id)}" aria-expanded="${open===r.id}">${open===r.id?'Close':'Give feedback'}</button></div>${notes('rule',r.id)}${open===r.id?form('rule',r.id,'Feedback on '+r.id):''}</article>`}
+function rules(){
+ const q=$('q').value.trim().toLowerCase(),s=$('fs').value,p=$('fp').value,rp=$('fr').value,repo=D.repos.find(x=>x.name===rp);
+ if(repo&&hidden(rp)){$('count').textContent=`What ${rp} has stays hidden until you finish "Your three repos".`;$('list').innerHTML='';$('more').hidden=true;return}
+ const m=D.rules.filter(r=>(!s||r.std===s)&&(!p||(p==='regrouped'?regrouped(r):group(r)===p))&&(!repo||repo.has[r.std])&&(!q||(r.text+' '+r.id+' '+(r.check||'')+' '+S[r.std].title).toLowerCase().includes(q)));
+ const un=D.standards.filter(x=>x.unlisted&&(!s||x.id===s)&&!p&&!q&&!rp);
+ $('count').textContent=`${m.length} of ${D.rules.length} rules`;
+ let h='',last='';
+ for(const r of m.slice(0,shown)){if(r.std!==last){const t=S[r.std];last=r.std;h+=`<div class="std"><h3>${esc(t.title)}</h3><p>${esc(t.summary)} ${t.load==='bootstrap'?'Always loaded.':''} <button class="link" data-sfb="${esc(t.id)}">Feedback on this standard</button></p>${notes('standard',t.id)}${open==='std:'+t.id?form('standard',t.id,'Feedback on '+t.title):''}</div>`}h+=ruleHtml(r)}
+ if(m.length<=shown)h+=un.map(x=>`<div class="std"><h3>${esc(x.title)}</h3><p>Its rules are not listed one by one. ${esc(x.unlisted)} <button class="link" data-sfb="${esc(x.id)}">Feedback on this standard</button></p>${notes('standard',x.id)}${open==='std:'+x.id?form('standard',x.id,'Feedback on '+x.title):''}</div>`).join('');
+ $('list').innerHTML=h||'<p class="gap">No rule matches. Clear a filter to see more.</p>';
+ $('more').hidden=m.length<=shown;
+}
+function matrix(){
+ const rs=D.repos.filter(r=>!hidden(r.name)),hid=D.repos.length-rs.length;
+ $('hid').textContent=hid?`${hid} repos you picked are hidden here until you finish "Your three repos".`:'';
+ const cls=w=>w.startsWith('module')?'mod':w.startsWith('base')?'base':'';
+ $('matrix').innerHTML=`<thead><tr><th class="name">Standard</th>${rs.map(r=>`<th class="c"><span>${esc(r.name)}</span></th>`).join('')}</tr></thead><tbody>${D.standards.map(s=>`<tr><th class="name">${esc(s.title)}</th>${rs.map(r=>`<td class="c">${r.has[s.id]?`<button style="border:0;min-width:38px;padding:0;background:none" data-why="${esc(r.name+' has '+s.title+': '+r.has[s.id]+'.')}" aria-label="${esc(r.name+', '+s.title+': '+r.has[s.id])}"><i class="dot ${cls(r.has[s.id])}"></i></button>`:''}</td>`).join('')}</tr>`).join('')}</tbody>`;
+}
+function expected(){
+ $('chips').innerHTML=D.repos.map(r=>`<button data-r="${esc(r.name)}" aria-pressed="${exp.repos.includes(r.name)}" ${!expReady||exp.done||(!exp.repos.includes(r.name)&&exp.repos.length>2)?'disabled':''}>${esc(r.name)}${SEEN.includes(r.name)?' <small>(already discussed)</small>':''}</button>`).join('');
+ const st=D.standards.filter(s=>s.load!=='bootstrap'&&!s.agent);
+ $('pick').innerHTML=exp.repos.length?`<div class="scroll"><table class="pick"><thead><tr><th>Standard</th>${exp.repos.map(r=>`<th class="c">${esc(r)}</th>`).join('')}</tr></thead><tbody>${st.map(s=>`<tr><td>${esc(s.title)}<small>${esc(s.summary)}</small></td>${exp.repos.map(r=>`<td class="c"><label><input type="checkbox" id="p-${esc(r+'-'+s.id)}" data-r="${esc(r)}" data-s="${esc(s.id)}" aria-label="${esc(r+': '+s.title)}" ${(exp.picks[r]||[]).includes(s.id)?'checked':''} ${exp.done?'disabled':''}></label></td>`).join('')}</tr>`).join('')}</tbody></table></div>`:'';
+ if(document.activeElement!==$('pnote'))$('pnote').value=exp.note||'';
+ $('pnote').disabled=!expReady||exp.done;$('done').textContent=exp.done?'Change my answers':'Finish';$('done').disabled=!expReady;
+}
+function feedback(){
+ const all=$('fst').value==='all',l=fb.filter(f=>all||f.status!=='closed');
+ $('fblist').innerHTML=l.length?l.map(f=>`<div class="rule"><div><b>${esc(f.label)}</b><div class="t">${esc(f.text)}</div>${f.reply?`<div class="note gap"><b>Reply:</b> ${esc(f.reply)}</div>`:''}</div><div class="meta"><b>${esc(KIND[f.kind]||f.kind)}</b><span>${esc(new Date(f.at).toLocaleString())}</span>${f.type==='rule'?`<button class="link" data-goto="${esc(f.target)}">Open the rule</button>`:''}<button class="link" data-close="${esc(f.id)}">${f.status==='closed'?'Reopen':'Close'}</button></div></div>`).join(''):'<p>Nothing here yet. Save feedback on a rule, a standard or a repo, or add a topic above.</p>';
+ const n=fb.filter(f=>f.status!=='closed').length;document.querySelector('nav a[href="#feedback"]').textContent='Feedback'+(n?` (${n})`:'');
+}
+const busy=()=>document.activeElement?.matches?.('form textarea,form select');
+function draw(force){if(!D)return;feedback();if(!force&&busy())return;rules();matrix();expected();if(!$('genfb').innerHTML)$('genfb').innerHTML=form('general','topic','A topic for discussion')}
+function route(){const v=['rules','repos','expected','feedback'].includes(location.hash.slice(1))?location.hash.slice(1):'rules';for(const a of document.querySelectorAll('nav a')){const on=a.hash==='#'+v;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');$('v-'+a.hash.slice(1)).hidden=!on}}
+function setGroup(g){$('fp').value=g;shown=60;location.hash='#rules';rules()}
+function goto(id){$('q').value='';$('fp').value='';$('fr').value='';$('fs').value=R[id].std;shown=400;location.hash='#rules';route();rules();$('r-'+id)?.scrollIntoView({block:'center'})}
+
+let chain=Promise.resolve();
+function saveExp(){const snap=JSON.parse(JSON.stringify({...exp,at:new Date().toISOString()}));$('pstat').className='stat';$('pstat').textContent='Saving…';
+ chain=chain.then(()=>db.doc('expected/answers').set(snap)).then(()=>{$('pstat').textContent=snap.done?'Finished. Tell Claude in the session and it will compare.':'Saved'}).catch(()=>{$('pstat').className='stat bad';$('pstat').textContent='Not saved. Check your connection and change something again.'})}
+
+addEventListener('hashchange',route);
+for(const i of['fs','fp','fr'])$(i).addEventListener('change',()=>{shown=60;rules()});
+$('q').addEventListener('input',()=>{shown=60;rules()});
+$('clear').onclick=()=>{for(const i of['q','fs','fp','fr'])$(i).value='';shown=60;rules()};
+$('more').onclick=()=>{shown+=100;rules()};$('fst').onchange=feedback;
+$('fbrepogo').onclick=()=>{const n=$('fbrepo').value;$('repofb').innerHTML=notes('repo',n)+form('repo',n,'Feedback on '+n)};
+$('pnote').addEventListener('change',()=>{exp.note=$('pnote').value;saveExp()});
+$('done').onclick=()=>{if(!exp.done&&exp.repos.length!==3){$('pstat').className='stat bad';$('pstat').textContent='Choose three repos first.';return}exp.note=$('pnote').value;exp.done=!exp.done;saveExp();draw(true)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.g)setGroup(d.g);else if(d.goto)goto(d.goto);
+ else if(d.fb){open=open===d.fb?null:d.fb;rules();document.getElementById('t-rule:'+d.fb)?.focus()}
+ else if(d.sfb){open=open==='std:'+d.sfb?null:'std:'+d.sfb;rules()}
+ else if(d.why)$('why').textContent=d.why;
+ else if(d.r&&b.parentElement.id==='chips'){const i=exp.repos.indexOf(d.r);i<0?exp.repos.push(d.r):exp.repos.splice(i,1);saveExp();draw(true)}
+ else if(d.close){const f=fb.find(x=>x.id===d.close);if(f&&db)db.doc('feedback/'+f.id).update({status:f.status==='closed'?'open':'closed'}).catch(()=>{b.textContent='Not saved, try again'})}
+});
+document.addEventListener('change',e=>{const d=e.target.dataset;if(!d.s||!d.r)return;const a=new Set(exp.picks[d.r]||[]);e.target.checked?a.add(d.s):a.delete(d.s);exp.picks[d.r]=[...a];saveExp()});
+document.addEventListener('input',e=>{const f=e.target.closest('form.fb');if(f&&e.target.name==='text')mem.set(fkey(f.dataset.type,f.dataset.id),e.target.value)});
+document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,st=f.querySelector('.stat'),btn=f.querySelector('button'),text=f.elements.text.value.trim(),kind=f.elements.kind.value;
+ st.className='stat';if(!text&&kind!=='ok'){st.className='stat bad';st.textContent='Write what should change first.';return}
+ if(!db){st.className='stat bad';st.textContent=dbState==='wait'?'Still connecting. Try again in a moment.':'Saving is not available here. Open the page signed in on claude.ai.';return}
+ btn.disabled=true;st.textContent='Saving…';
+ try{await db.doc('feedback/'+crypto.randomUUID()).set({type:f.dataset.type,target:f.dataset.id,label:f.dataset.label.replace(/^Feedback on /,''),kind,text,status:'open',reply:'',at:new Date().toISOString()});mem.set(fkey(f.dataset.type,f.dataset.id),'');f.elements.text.value='';st.textContent='Saved';open=null;document.activeElement?.blur();draw(true)}
+ catch{st.className='stat bad';st.textContent='Not saved. Your text is still here, try again.'}btn.disabled=false});
+
+async function connect(){
+ try{db=await window.claude?.use?.('db')||null}catch{db=null}
+ dbState=db?'on':'off';
+ if(!db){$('pstat').className='stat bad';$('pstat').textContent='Saving is not available here. Open the page signed in on claude.ai.';return}
+ const late=setTimeout(()=>{if(!expReady)$('pstat').textContent='Still loading your saved answers…'},10000);
+ db.collection('feedback').onSnapshot(s=>{fb=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>String(b.at).localeCompare(String(a.at)));draw()},()=>{});
+ db.doc('expected/answers').onSnapshot(s=>{if(!s.exists&&s.metadata?.fromCache)return;clearTimeout(late);if(!expReady){if(s.exists)exp=JSON.parse(JSON.stringify(s.data()));expReady=true;$('pstat').textContent=''}draw()},()=>{clearTimeout(late);$('pstat').className='stat bad';$('pstat').textContent='Your saved answers did not load. Reload the page.'});
+}
+(async()=>{route();try{const r=await fetch('data.json');if(!r.ok)throw 0;D=await r.json()}catch{$('sub').textContent='The rules did not load. Reload the page.';return}
+ for(const s of D.standards)S[s.id]=s;for(const r of D.rules)R[r.id]=r;
+ const order=Object.fromEntries(D.standards.map((s,i)=>[s.id,i]));D.rules.sort((a,b)=>order[a.std]-order[b.std]);
+ head();options();draw(true);connect()})();
+}
+</script></body></html>

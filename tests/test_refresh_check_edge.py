@@ -100,14 +100,14 @@ def test_agy_files_need_a_person_but_merged_files_do_not(world):
 
 def test_an_unexpected_exception_is_one_failure(world, monkeypatch):
     bad, good = world.repo("bad"), world.repo("good")
-    real = check_module.diff_plan
+    real = check_module.drift_of
 
-    def broken(root, plan):
+    def broken(ws, root, library, plan):
         if root.name == "bad":
             raise RuntimeError
-        return real(root, plan)
+        return real(ws, root, library, plan)
 
-    monkeypatch.setattr(check_module, "diff_plan", broken)
+    monkeypatch.setattr(check_module, "drift_of", broken)
     first, second = report(world, bad, good).results
     assert first.outcome is Outcome.FAILED and first.reason
     assert second.outcome is Outcome.CURRENT

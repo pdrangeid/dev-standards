@@ -23,7 +23,7 @@ where the user's own content shares the file.
 import logging
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -36,7 +36,6 @@ from dev_standards.standards.render import (
     GENERATED_MARK,
     TEMPLATE_NAME,
     render_bootstrap,
-    select_standards,
 )
 
 from .manifest import MANIFEST_NAME, Manifest, changed_sources, digest, load_manifest
@@ -48,6 +47,7 @@ from .models import (
     WorkspaceError,
 )
 from .registry import lookup_purpose
+from .selection import chosen_standards, file_reasons
 
 logger = logging.getLogger(__name__)
 
@@ -266,15 +266,11 @@ class _Parts:
     detail_sources: dict[str, tuple[str, Path]]  # output path -> (label, file)
 
 
-def _parts(ws: Workspace | RepoTarget, library: Path, agents: Sequence[str]) -> _Parts:
+def _parts(
+    ws: Workspace | RepoTarget, root: Path, library: Path, agents: Sequence[str]
+) -> _Parts:
     """Compact AGENTS.md body and detailed files, from the canonical standards."""
-    chosen = select_standards(
-        library,
-        scope=ws.scope,
-        base=ws.standards.base,
-        modules=ws.standards.modules,
-        agents=agents,
-    )
+    chosen = chosen_standards(ws, root, library, agents)
     body, details = render_bootstrap(library, chosen, graph_access=graph_access(ws))
     label = {
         s.path: f"standards/{s.path.relative_to(library).as_posix()}" for s in chosen
@@ -460,7 +456,7 @@ def _plan(
     selected = list(agents if agents is not None else ws.agents.enabled)
     kept = set(ws.agents.enabled) - set(selected)
     old = load_manifest(root) or Manifest()
-    parts = _parts(ws, library, selected)
+    parts = _parts(ws, root, library, selected)
     plan: dict[str, Desired] = {"AGENTS.md": _agents_md(ws, root, parts.body)}
     if not ws.is_repo:
         plan[".mcp.json"] = dump_json({"mcpServers": ws.mcp_servers(root)})
@@ -535,12 +531,16 @@ def _hand_edited(rel: str, path: Path, old: Manifest | None) -> bool | None:
     return digest(_hash_text(rel, current)) != recorded
 
 
-def diff_plan(root: Path, plan: dict[str, Desired]) -> list[Drift]:
+def diff_plan(
+    root: Path, plan: dict[str, Desired], reasons: Mapping[str, str] | None = None
+) -> list[Drift]:
     """Compare a plan with the folder on disk; empty list means no drift.
 
-    The manifest only records the last generate, so it is not itself drift.
+    The manifest only records the last generate, so it is not itself drift. ``reasons``
+    says for an output path why the repo's files select it.
     """
     root = Path(root)
+    reasons = reasons or {}
     old = load_manifest(root)
     recorded = plan.get(MANIFEST_NAME)
     new = (
@@ -561,8 +561,32 @@ def diff_plan(root: Path, plan: dict[str, Desired]) -> list[Drift]:
         else:
             kind = "modified"
         hand = _hand_edited(rel, path, old)
-        drift.append(Drift(rel, kind, _cause(rel, kind, old, new, config, hand), hand))
+        cause = _cause(rel, kind, old, new, config, hand)
+        if (
+            kind == "missing"
+            and rel in reasons
+            and (old is None or rel not in old.files)
+        ):
+            cause = (
+                f"the repo's files bring it in: {reasons[rel]}; "
+                f"generated from {', '.join(new.files.get(rel, [config]))}"
+            )
+        drift.append(Drift(rel, kind, cause, hand))
     return drift
+
+
+def drift_of(
+    ws: Workspace | RepoTarget,
+    root: Path,
+    library: Path,
+    plan: dict[str, Desired],
+) -> list[Drift]:
+    """``diff_plan`` that also names the file behind each newly selected standard."""
+    try:
+        reasons = file_reasons(ws, root, library)
+    except StandardsError as e:
+        raise WorkspaceError(str(e)) from e
+    return diff_plan(root, plan, reasons)
 
 
 def _cause(
@@ -578,6 +602,8 @@ def _cause(
         adapter = owner(rel)
         what = f"{adapter} files" if adapter else "standards"
         text = f"{config} no longer selects these {what}"
+        if not adapter and config == REPO_YAML_NAME:
+            text += ", by its config or by the repo's files"
         if hand:
             return f"{text}; edited by hand since the last generate"
         return text

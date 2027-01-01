@@ -11,6 +11,7 @@ order: 110
 summary: lifeos-neo4j connections, idempotent MERGE patterns, CALL {} rules, APOC and schema
   governance.
 read_when: Writing Cypher, or any code that connects to Neo4j
+trigger: {paths: ["**/*.cypher", "**/*.cql"], imports: [neo4j, lifeos_neo4j], dependencies: [neo4j, lifeos-neo4j]}
 ---
 # Neo4j and Cypher
 
@@ -23,19 +24,15 @@ capability detection, and ConnectionContext.
 
 ### Adding the dependency
 
-In `pyproject.toml`:
+In `pyproject.toml`, a plain dependency with its path under `[tool.uv.sources]`:
 ```toml
 [project]
 dependencies = [
-    "lifeos-neo4j @ file://../../packages/lifeos-neo4j",
-    # adjust relative path based on project location
+    "lifeos-neo4j",
 ]
-```
 
-For projects outside the lifeos monorepo structure, use an absolute path
-or a git reference once lifeos-neo4j is published:
-```toml
-"lifeos-neo4j @ git+https://github.com/pdrangeid/lifeos-neo4j@main"
+[tool.uv.sources]
+lifeos-neo4j = { path = "../lifeos-neo4j", editable = true }
 ```
 
 ### Public API
@@ -103,14 +100,17 @@ load_dotenv()
 - All MERGE statements must be **idempotent** — use `MERGE`, never `CREATE` for nodes that may already exist
 - Property setting pattern:
   ```cypher
-  WITH $session_timestamp AS now
+  WITH $session_epoch_millis AS now
   MERGE (n:Label {id: 'uid_value'})
-  ON CREATE SET n.name = 'name', n.createdEpochMillis = now, n.createdDatetime = datetime(now)
-  ON MATCH SET n.modifiedEpochMillis = now, n.modifiedDatetime = datetime(now)
+  ON CREATE SET n.name = 'name', n.createdEpochMillis = now,
+    n.createdDatetime = datetime({epochMillis: now})
+  ON MATCH SET n.modifiedEpochMillis = now, n.modifiedDatetime = datetime({epochMillis: now})
   SET n.property = 'value';
   ```
-- All string values escaped via `_escape()` — never f-string raw user data directly into Cypher
-- Timestamps: use `datetime('ISO8601_STRING')` format, UTC by default
+- Pass values as parameters — never f-string raw user data into Cypher. Use the project's
+  escape helper only where literal values are required
+- Timestamps are UTC. Make a datetime from an ISO string with `datetime('ISO8601_STRING')`, or
+  from epoch milliseconds with `datetime({epochMillis: now})`. `datetime(now)` does not take a number
 - Ensure consistant timestamps (by generating in python when practical - or top of cypher if inline) avoid generated transactionally (unless context demands granularity)
 - Use `IF NOT EXISTS` on all `CREATE CONSTRAINT` and `CREATE INDEX` statements
 - Use `ON CREATE SET` / `ON MATCH SET` to separate immutable and updateable fields
@@ -121,7 +121,8 @@ load_dotenv()
 - All nodes should contain `createdEpochMillis` and `createdDatetime`; on update also
   `modifiedEpochMillis` and `modifiedDatetime` — omit only when a downstream importer
   handles timestamp assignment (e.g., manifest-style Cypher output)
-- Use `IS NULL` instead of `exists(n.prop)` — `exists()` is deprecated in Neo4j 5.x
+- Use `n.prop IS NOT NULL` instead of `exists(n.prop)`, and `n.prop IS NULL` instead of its
+  negation. `exists()` is for patterns
 - If `"parameterized": false` is present in the request, use literal values instead of
   `$parameters` — enables compatibility with Neo4j Browser and schema illustration.
   Default is parameterized unless explicitly disabled.
@@ -134,21 +135,21 @@ load_dotenv()
 
 ## CALL {} Subquery Rules
 
-- Never use `CALL () {}` at the top level — embed inside a parent query or eliminate entirely
-- Use `CALL () {}` only when variable continuity across semicolons is genuinely required
+- Use a `CALL` subquery when part of one statement needs its own scope, such as an aggregation
+  or a `UNION` per row. It carries nothing across a semicolon
 - Pass external variables explicitly in the call signature: `CALL (var1, var2) { ... }`
 - Semicolons are not allowed inside a `CALL () {}` block
 - After `CALL () {procedure} YIELD ...`, you must `RETURN` yielded variables before `ORDER BY`
-- Never place a `WITH` clause immediately after a semicolon outside a `CALL {}` block —
-  this throws a syntax error. Always restart as a valid standalone query or use `WITH *`
+- A statement may start with `WITH`, but only to define new values: variables from before the
+  semicolon are gone, so neither `WITH x` nor `WITH *` brings them back
 
 ## Relationship Type Governance
 
 - Never invent new relationship types ad hoc — define them explicitly before use
 - Relationship type names: `SCREAMING_SNAKE_CASE`, verb-phrase describing direction
   (e.g. `HAS_COLUMN`, `BELONGS_TO`, `LEARNED_DURING`)
-- Document all relationship types used by a project in its `ARCHITECTURE.md` or `AGENTS.md`
-- Document all node labels used by a project in its `ARCHITECTURE.md` or `AGENTS.md`
+- Document all relationship types used by a project in its `ARCHITECTURE.md`
+- Document all node labels used by a project in its `ARCHITECTURE.md`
 
 ## APOC Conventions
 
@@ -186,9 +187,9 @@ load_dotenv()
 
 ### Data Structures
 - Dynamic property names are not supported in literal maps — use `apoc.map.fromPairs()`
-  with alternating key-value pairs:
+  with a list of pairs:
   ```cypher
-  apoc.map.fromPairs([key1, val1, key2, val2])
+  apoc.map.fromPairs([[key1, val1], [key2, val2]])
   ```
 - Maps cannot be stored directly as node properties — encode as JSON strings and
   parse at runtime:
@@ -199,15 +200,14 @@ load_dotenv()
 ## What NOT to Do (Neo4j)
 
 - **Don't** use `CREATE` for nodes that may already exist — always `MERGE`
-- **Don't** f-string user data directly into Cypher — always use `_escape()`
+- **Don't** f-string user data directly into Cypher — pass it as a parameter
 - **Don't** generate timestamps inside loops — pass session timestamp at construction time
 - **Don't** run constraint files out of order — `01_constraints.cypher` must always run first
-- **Don't** use `CALL () {}` at the top level of a query
-- **Don't** place a `WITH` clause immediately after a semicolon outside a `CALL {}` block
+- **Don't** expect a variable to survive a semicolon — not through `WITH`, and not through `CALL`
 - **Don't** MERGE on nullable properties — use a reduced stable key set
-- **Don't** use `exists(n.prop)` — use `n.prop IS NULL` / `n.prop IS NOT NULL`
+- **Don't** use `exists(n.prop)` on a property — use `n.prop IS NOT NULL` / `n.prop IS NULL`
 - **Don't** store maps as node properties — encode as JSON strings
-- **Don't** add new relationship types or node labels without documenting them in its `ARCHITECTURE.md` or `AGENTS.md`
+- **Don't** add new relationship types or node labels without documenting them in its `ARCHITECTURE.md`
 - **Don't** implement your own `get_driver()` or profile loader — import from lifeos-neo4j
 - **Don't** hardcode Neo4j URIs or credentials anywhere — always profiles + .env
 - **Don't** call `detect_capabilities()` inside `get_context()` — capability

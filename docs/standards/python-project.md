@@ -7,7 +7,8 @@ Tier: **Mandatory**, except where a rule or heading is marked otherwise.
 
 - Never let a single bad record crash the whole run — catch, log, continue
 - Collect and surface skipped/failed items at the end of a run — never silently drop them
-- Fallback chains: try clean path first, then defensive fallbacks; log each fallback at `debug` level
+- Fallback chains: try clean path first, then defensive fallbacks; log a fallback that
+  loses nothing at `debug` level, and one that loses data at `warning` level
 - Defensive attribute access on objects with variable structure:
   prefer `getattr(obj, 'attr', None)` over direct attribute access _(recommended)_
 
@@ -47,7 +48,8 @@ see the agent-specific standard for that runtime.
   loaded at startup via a dedicated `config.py` module
 - Never load config inline in business logic — always via `config.py`
 - `config.py` is the only module that reads `.env` and YAML —
-  everything else receives config as parameters
+  everything else receives config as parameters. Two exceptions: a test `conftest.py` may call
+  `load_dotenv()`, and a shared library such as `lifeos-neo4j` reads its own profile file
 - Config should be loaded once at startup and passed down —
   not re-read on every function call
 

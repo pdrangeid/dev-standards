@@ -7,6 +7,7 @@ load_mode: on-demand
 order: 900
 summary: How Claude Code and Claude web load these standards and hand work over.
 read_when: You are running as Claude Code or Claude web
+trigger: manual
 ---
 # Claude surfaces
 

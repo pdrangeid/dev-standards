@@ -1,0 +1,397 @@
+# Every rule in the canonical standards, and where it is enforced. The standards hold the wording;
+# this file says what makes each rule hold, so that a rule a tool checks can leave the text that
+# agents load.
+#
+# text       the opening words of the rule, exactly as in the standard (they link the two)
+# placement  where the rule is best enforced:
+#            code       a shared library makes the mistake impossible
+#            auto-fix   a tool corrects it
+#            check      a tool, a test or the database reports it
+#            review     it can only be judged on a diff
+#            comment    a note at the one line it protects
+#            on-demand  in the detailed standard
+#            agents-md  judgement that is always needed, so it stays in the text agents load
+# status     live: it works without an agent having to start it. planned: not yet
+# check      what enforces it, or would. A live code, auto-fix or check placement needs one
+# exists     true: the check can be run today. It is live only when something runs it
+# repeats    the rule says again what another rule says, and takes its placement from there
+#
+# Headings, examples and reference facts are not listed.
+schema_version: 1
+
+# Standards whose rules are not listed one by one, and why.
+unlisted:
+  std-ast-analyzer: Describes one repo (codebase-graph-analyzer). Proposal - move it into that repo's docs.
+  std-manifest-analyzer: No repo selects it. It describes datasource-graph-analyzer. Proposal - move it there.
+  std-live-exporter: No repo selects it, and its project is not in ~/develop. Proposal - retire it.
+
+rules:
+  std-branch-promotion:
+    - {id: branch-roles, placement: agents-md, status: live, text: "`main` is stable and `develop` is integration. Work happens on"}
+    - {id: no-main, placement: check, status: planned, check: "hook: refuse a commit or push to main by an agent", exists: false, text: "Never merge or push to `main`: that is always a deliberate"}
+    - {id: merge-no-ff, placement: check, status: planned, check: "verify: merge commits on develop", exists: false, text: "Merge with `--no-ff`. Commit before ending a session."}
+
+  std-delegate-coding:
+    - {id: frontier-plans-local-codes, placement: agents-md, status: live, text: "You plan, write the task and its tests, and review. The local"}
+    - {id: what-to-delegate, placement: agents-md, status: live, text: "**Delegate** a feature, bug fix or refactor in one Python repo"}
+    - {id: what-not-to-delegate, placement: agents-md, status: live, text: "**Write it yourself** when it is smaller than its task text"}
+    - {id: say-why-not-delegated, placement: agents-md, status: live, text: "When you write code yourself that fits \"Delegate\", say why in"}
+    - {id: review-delegated-diff, placement: agents-md, status: live, text: "A passed task means ready for review, never done. Review the"}
+    - {id: delegated-model-exempt, placement: agents-md, status: live, text: "Skip this section if you are the model doing a delegated task."}
+
+  std-engineering-guardrails:
+    - {id: no-hardcoded-values, placement: review, status: planned, text: "Never hardcode paths, credentials or environment values in"}
+    - {id: no-secrets, placement: check, status: planned, check: "verify: secret scan of staged changes", exists: false, text: "Never log, print or commit a secret."}
+    - {id: one-bad-record, placement: review, status: planned, text: "Never let one bad record crash a whole run. Catch it, log it,"}
+    - {id: surface-constraints, placement: agents-md, status: live, text: "When you hit a constraint or an out-of-scope boundary, say so."}
+    - {id: no-edit-generated, placement: check, status: live, check: "generate --check", exists: true, text: "Never edit inside a `GENERATED` region or a generated file."}
+    - {id: docs-true, placement: review, status: planned, text: "Keep `README.md` and `ARCHITECTURE.md` true to what the code"}
+    - {id: honest-checks, placement: agents-md, status: live, text: "Report check results as they are: a check that failed or was"}
+
+  std-graph-write-policy:
+    - {id: graph-writes-by-pipeline, placement: agents-md, status: live, text: "Graph writes happen by running pipeline tools. An ad-hoc write"}
+    - {id: idempotent-writes, placement: review, status: planned, text: "Every write is idempotent: `MERGE` on a stable, non-null key,"}
+    - {id: no-invented-labels, placement: check, status: planned, check: "verify: labels and types in Cypher against the documented schema", exists: false, text: "Never invent a node label or relationship type. Define and"}
+    - {id: no-raw-cypher-values, placement: review, status: planned, text: "Never put raw user data into Cypher text. Pass values as"}
+    - {id: connect-through-lifeos-neo4j, placement: check, status: planned, check: "verify: GraphDatabase.driver outside lifeos-neo4j", exists: false, text: "Connect through `lifeos-neo4j` profiles. Never write your own"}
+
+  std-live-host-safety:
+    - {id: ask-before-host-change, placement: agents-md, status: live, text: "Read-only inspection runs freely. Before any command that"}
+    - {id: rollback-first, placement: agents-md, status: live, text: "Write the rollback down and back up the file before the change."}
+    - {id: keep-access, placement: agents-md, status: live, text: "Never take down the interface, VPN path or DNS the session"}
+    - {id: sudo-single-command, placement: agents-md, status: live, text: "Use `sudo` for single commands only. Never open a root shell,"}
+
+  std-parsed-logs:
+    - {id: parsed-logs-are-contract, placement: agents-md, status: live, text: "Logs of scheduled jobs are parsed by other tools. Before"}
+    - {id: summary-line, placement: review, status: planned, text: "Every run summary table is accompanied by one plain `SUMMARY"}
+
+  std-repo-context-before-edit:
+    - {id: read-agents-md, placement: agents-md, status: live, text: "Read this file to the end."}
+    - {id: briefing-once, placement: agents-md, status: live, text: "If you have a `get_briefing` tool (MCP server"}
+    - {id: read-active-session, placement: agents-md, status: live, text: "List `.session/`. If a dated file has `status: active` or"}
+    - {id: read-status, placement: agents-md, status: live, text: "Read `docs/STATUS.md` if it exists (Next Steps, Technical Debt)."}
+    - {id: skim-adrs, placement: agents-md, status: live, text: "Skim `.session/specs/adr/index.md` if it exists. Open only the"}
+    - {id: read-architecture, placement: agents-md, status: live, text: "Read `ARCHITECTURE.md` of the repo you are about to change, if"}
+    - {id: read-matching-standards, placement: agents-md, status: live, text: "Read every detailed standard whose \"Read before\" entry (section"}
+    - {id: rules-for-new-kind, placement: agents-md, status: live, text: "Before you add a kind of file that this repo does not have yet"}
+    - {id: confirm-goal, placement: agents-md, status: live, text: "Confirm your understanding of the goal and constraints before"}
+
+  std-session-protocol:
+    - {id: session-file-from-template, placement: check, status: planned, check: "session-lint", exists: true, text: "Session files are `.session/YYYY-MM-DD-topic.md`, copied from"}
+    - {id: session-start-run, placement: check, status: planned, check: "session-lint", exists: true, text: "**Start:** set the file's `status: active` and add a `runs`"}
+    - {id: ledger-as-you-go, placement: agents-md, status: live, text: "**During:** record decisions, questions, findings, checks, debt"}
+    - {id: close-ledger, placement: check, status: planned, check: "session-lint", exists: true, text: "Complete the ledger (`runs`, check results, `outcome`, final"}
+    - {id: offer-adr, placement: agents-md, status: live, text: "Offer an ADR for each durable decision, and add it to"}
+    - {id: review-log-entry, placement: check, status: planned, check: "verify: a closed session has a Review Log entry", exists: false, text: "Append a Review Log entry to"}
+    - {id: docs-with-close, placement: agents-md, status: live, text: "Offer README / ARCHITECTURE updates if behavior changed, then"}
+
+  std-workspace-coordination:
+    - {id: repo-agents-md-governs, placement: agents-md, status: live, text: "Before reading or changing code in a repo listed under Repos,"}
+    - {id: workspace-scope, placement: agents-md, status: live, text: "This file governs cross-repo coordination, shared resources"}
+    - {id: session-repo-roles, placement: check, status: planned, check: "session-lint", exists: true, text: "In a session file's frontmatter the workspace itself is the"}
+    - {id: session-trailer, placement: check, status: planned, check: "hook: commit-msg has a Session trailer", exists: false, text: "Every commit, in any repo, includes the trailer `Session:"}
+    - {id: record-in-repo, placement: review, status: planned, text: "A decision that affects one repo is also recorded in that repo,"}
+
+  std-delegation:
+    - {id: delegate-missing, placement: on-demand, status: live, text: "If the command is missing, say so in one line and write the"}
+    - {id: task-one-repo, placement: check, status: live, check: "lifeos-harness delegate", exists: true, text: "It changes one repo, which has a `.venv` and lies in the"}
+    - {id: task-testable, placement: on-demand, status: live, text: "Tests can say whether it works, without a network, database,"}
+    - {id: task-one-review, placement: on-demand, status: live, text: "It fits in one review. Split a larger change, and merge each"}
+    - {id: task-complete-text, placement: on-demand, status: live, text: "You can describe it completely. The model cannot ask questions."}
+    - {id: design-first, placement: on-demand, status: live, text: "Work that is mostly a design question is not ready: settle the"}
+    - {id: task-folder-outside, placement: check, status: live, check: "lifeos-harness delegate", exists: true, text: "Put the folder outside the target repo, for example in a"}
+    - {id: task-exact-names, placement: on-demand, status: live, text: "Name the files to look at, and the exact names, messages and"}
+    - {id: task-say-what-stays, placement: on-demand, status: live, text: "Say what must not change, and which files not to edit."}
+    - {id: task-edge-cases-in-prompt, placement: on-demand, status: live, text: "Write every requirement and edge case in the prompt. A"}
+    - {id: task-reread, placement: on-demand, status: live, text: "Read the prompt again as if you did not know the code. A gap in"}
+    - {id: task-no-secret, repeats: no-secrets, text: "Never put a secret in a task folder."}
+    - {id: check-only-first, placement: check, status: live, check: "lifeos-harness delegate", exists: true, text: "`--check-only` runs the tests at `base`. Read why they fail in"}
+    - {id: one-delegation-at-a-time, placement: on-demand, status: live, text: "Run one delegation at a time. It refuses to start while nightly"}
+    - {id: review-changed-tests, placement: review, status: planned, text: "Read `result.json`. Look at `changed_tests` and `gone_tests`"}
+    - {id: review-whole-diff, repeats: review-delegated-diff, text: "Read the whole diff: `git diff"}
+    - {id: review-run-for-real, placement: review, status: planned, text: "Run the command or flow for real. Work about model replies"}
+    - {id: review-fix-in-later-commits, placement: on-demand, status: live, text: "Fix what you find in later commits, with a test where it"}
+    - {id: handback-suspect-task, placement: on-demand, status: live, text: "Read the test output and the patch. Suspect the task first: a"}
+    - {id: handback-correct, placement: on-demand, status: live, text: "If the task was at fault, correct it and delegate again."}
+    - {id: handback-ask-before-swap, placement: on-demand, status: live, text: "If the task was sound, ask the user to load the second local"}
+    - {id: handback-write-yourself, placement: on-demand, status: live, text: "If that fails too, or the user would rather not wait, write the"}
+    - {id: record-delegation, placement: on-demand, status: live, text: "In the session ledger, note each delegation in the `runs`"}
+
+  std-documentation-currency:
+    - {id: docs-offer-at-close, repeats: docs-with-close, text: "`README.md` and `ARCHITECTURE.md` are live artifacts, not"}
+    - {id: docs-ask-once, placement: on-demand, status: live, text: "Ask once, naming what now works, for example: \"We just got X"}
+    - {id: docs-readme-quickstart, placement: review, status: planned, text: "README Quick Start: does the example command still work as"}
+    - {id: docs-readme-workflow, placement: review, status: planned, text: "README Workflow section: does it reflect current pipeline steps?"}
+    - {id: docs-architecture-flow, placement: review, status: planned, text: "ARCHITECTURE.md Data Flow: does the diagram match current"}
+    - {id: docs-component-table, placement: review, status: planned, text: "ARCHITECTURE.md Component table: any new modules to add?"}
+    - {id: docs-usage-flags, placement: check, status: planned, check: "verify: CLI options against usage_instructions.md", exists: false, text: "`docs/usage_instructions.md`: any new flags, args, or config"}
+    - {id: docs-not-every-change, repeats: docs-ask-once, text: "Don't prompt after every small change, only after validated,"}
+    - {id: docs-keep-accurate-parts, placement: on-demand, status: live, text: "Don't rewrite sections that are still accurate"}
+    - {id: docs-not-speculative, placement: on-demand, status: live, text: "Don't update docs speculatively for features not yet working"}
+    - {id: docs-not-mid-session, repeats: docs-ask-once, text: "Don't ask mid-session; wait until the user signals something is"}
+
+  std-git-workflow:
+    - {id: git-branch-roles, repeats: branch-roles, text: "One branch per feature. `main` is stable and `develop` is"}
+    - {id: git-main-human, repeats: no-main, text: "Merging or pushing to `main` is always a deliberate human"}
+    - {id: git-no-ff, repeats: merge-no-ff, text: "Use `--no-ff` merges to preserve branch history."}
+    - {id: tag-main, placement: on-demand, status: live, text: "Tag `main` after merging a completed feature or version."}
+    - {id: git-commit-before-end, repeats: merge-no-ff, text: "Commit before ending a session."}
+    - {id: git-architecture-current, repeats: docs-true, text: "Update `ARCHITECTURE.md` when module boundaries change"}
+    - {id: git-read-agents-md, repeats: read-agents-md, text: "`AGENTS.md` is the shared contract across sessions. Read it at"}
+    - {id: update-standards-first, placement: on-demand, status: live, text: "If a parallel session produces new conventions, update the"}
+    - {id: git-no-hardcoded, repeats: no-hardcoded-values, text: "**Don't** hardcode paths, credentials, or environment values in"}
+    - {id: git-docs-drift, repeats: docs-true, text: "**Don't** let `README.md` or `ARCHITECTURE.md` drift from what"}
+
+  std-logging-contract:
+    - {id: logger-package-name, placement: check, status: planned, check: "verify: getLogger names a package other than its own", exists: false, text: "**Root logger name equals the distribution package name, with"}
+    - {id: job-wrapper, placement: check, status: planned, check: "verify: crontab template lines use the wrapper", exists: false, text: "**Every scheduled job runs under the `run_uv_script.sh`"}
+    - {id: log-level-meaning, placement: review, status: planned, text: "**Level semantics.** `WARNING` = degraded but the run"}
+    - {id: log-timestamp-format, placement: check, status: planned, check: "a test in each scheduled tool", exists: false, text: "**Timestamp format is that of `%(asctime)s` without a `datefmt`**"}
+    - {id: contract-summary-line, repeats: summary-line, text: "**Any rich summary table must be accompanied by a plain log"}
+
+  std-python-cli:
+    - {id: one-typer-app, placement: review, status: planned, text: "One `typer.Typer()` app per project, in `main.py`"}
+    - {id: command-verbs, placement: review, status: planned, text: "Commands should be named for their action (verbs: `run`,"}
+    - {id: debug-flag, placement: check, status: planned, check: "verify: every Typer command has --debug", exists: false, text: "Use `--debug` flag on all commands; it sets the root"}
+    - {id: rich-not-print, placement: check, status: planned, check: "ruff T20", exists: false, text: "Use `rich` console for all user-facing output — not bare"}
+    - {id: project-scripts, placement: check, status: planned, check: "verify: Typer app in project.scripts", exists: false, text: "Register all commands in `pyproject.toml` under"}
+    - {id: status-emoji, placement: on-demand, status: live, text: "Emoji status indicators in console output _(recommended)_:"}
+
+  std-python-logging:
+    - {id: logger-name, repeats: logger-package-name, text: "Use `logging.getLogger(__name__)` at module level, and use that"}
+    - {id: logger-name-in-main, repeats: logger-package-name, text: "In `main.py` write the name out:"}
+    - {id: debug-level, repeats: debug-flag, text: "`--debug` flag sets `logging.DEBUG`; default is `logging.INFO`"}
+    - {id: level-info, repeats: log-level-meaning, text: "`logger.info()` for significant discoveries and milestones"}
+    - {id: level-debug, repeats: log-level-meaning, text: "`logger.debug()` for detail-level tracing, and for a fallback"}
+    - {id: level-warning, repeats: log-level-meaning, text: "`logger.warning()` for entries skipped on purpose, a fallback"}
+    - {id: error-context, placement: review, status: planned, text: "`logger.error()` for failures, also when the run goes on"}
+    - {id: no-print, repeats: rich-not-print, text: "Never use `print()` for logging — use rich console for user"}
+
+  std-python-project:
+    - {id: project-bad-record, repeats: one-bad-record, text: "Never let a single bad record crash the whole run — catch, log,"}
+    - {id: surface-skipped, repeats: one-bad-record, text: "Collect and surface skipped/failed items at the end of a run —"}
+    - {id: fallback-chains, placement: review, status: planned, text: "Fallback chains: try clean path first, then defensive"}
+    - {id: defensive-getattr, placement: on-demand, status: live, text: "Defensive attribute access on objects with variable structure:"}
+    - {id: config-folder, repeats: no-hardcoded-values, text: "All project configuration lives in `config/` — never hardcode"}
+    - {id: env-example, placement: check, status: planned, check: "verify: names in .env.example", exists: false, text: "Credentials exclusively via `.env` (gitignored) — always"}
+    - {id: config-yaml, placement: on-demand, status: live, text: "A `config.yaml` (or project-named equivalent) is the primary"}
+    - {id: config-not-inline, repeats: config-module-only, text: "Never load config inline in business logic — always via"}
+    - {id: config-module-only, placement: check, status: planned, check: "verify: load_dotenv, os.environ and yaml.safe_load of config outside config.py", exists: false, text: "`config.py` is the only module that reads `.env` and YAML —"}
+    - {id: config-once, placement: review, status: planned, text: "Config should be loaded once at startup and passed down"}
+    - {id: readme-quickstart, placement: check, status: planned, check: "verify: README.md has a Quick Start", exists: false, text: "`README.md` with Quick Start showing the core workflow with"}
+    - {id: architecture-exists, placement: check, status: planned, check: "verify: ARCHITECTURE.md exists", exists: false, text: "`ARCHITECTURE.md` explaining design philosophy, data flow, and"}
+    - {id: architecture-component-table, placement: check, status: planned, check: "verify: ARCHITECTURE.md has the table", exists: false, text: "`ARCHITECTURE.md` must include a component table: Component |"}
+    - {id: docstrings-public, placement: review, status: planned, text: "Inline docstrings on all public methods — one-liner minimum,"}
+    - {id: fallback-comments, placement: on-demand, status: live, text: "Complex fallback logic should have inline `logger.debug()`"}
+
+  std-python-tooling:
+    - {id: python-version, placement: check, status: planned, check: "ruff", exists: true, text: "**Python ≥ 3.11** (use match statements, `X | Y` union types,"}
+    - {id: pyproject-only, placement: check, status: planned, check: "verify: no setup.py or setup.cfg", exists: false, text: "**Project config**: `pyproject.toml` only — no `setup.py`, no"}
+    - {id: black, placement: auto-fix, status: planned, check: "black --check", exists: true, text: "**Formatter**: `black` (line length 88)"}
+    - {id: ruff, placement: check, status: planned, check: "ruff", exists: true, text: "**Linter**: `ruff` (rules: E, F, W, I, UP, B)"}
+    - {id: test-layout, placement: check, status: planned, check: "verify: a test suite exists and is collected", exists: false, text: "**Testing**: `pytest` with `pytest-cov`; test files in"}
+    - {id: use-uv, placement: on-demand, status: live, text: "`uv` is the preferred package manager and script runner for all"}
+    - {id: uv-first-in-docs, placement: review, status: planned, text: "Always document `uv` invocations first in README and usage docs:"}
+    - {id: uv-pip-install, repeats: use-uv, text: "Install dependencies with `uv pip install -e .[dev]` — not bare"}
+    - {id: uv-venv, repeats: use-uv, text: "Use `uv venv` for environment creation — not `python -m venv`"}
+    - {id: uv-run, placement: on-demand, status: live, text: "`uv run` does not require activating the venv — prefer it for"}
+    - {id: typer-migration, placement: on-demand, status: live, text: "Legacy projects using `argparse` should migrate to `typer` when"}
+    - {id: lower-bound-pins, placement: check, status: planned, check: "verify: dependency specifiers", exists: false, text: "Always pin with `>=` lower bounds, not `==` exact pins (unless"}
+    - {id: dev-extras, placement: check, status: planned, check: "verify: dev tools only in the dev extra", exists: false, text: "Dev extras in `[project.optional-dependencies] dev = [...]` —"}
+
+  std-session-management:
+    - {id: adr-one-decision, placement: review, status: planned, text: "One decision per file, numbered sequentially. Numbers are"}
+    - {id: adr-from-template, placement: on-demand, status: live, text: "Copy `_template.md` to create an ADR. If `specs/adr/` is"}
+    - {id: adr-durable-only, placement: on-demand, status: live, text: "ADRs are for durable/architectural decisions. Routine fixes and"}
+    - {id: session-frontmatter, placement: check, status: planned, check: "session-lint", exists: true, text: "**YAML frontmatter** (`schema_version: 1`, `id` = filename"}
+    - {id: session-one-ledger, placement: check, status: planned, check: "session-lint", exists: true, text: "**One `## Ledger` section** holding exactly one ` ```yaml"}
+    - {id: session-ids, placement: check, status: planned, check: "session-lint", exists: true, text: "**IDs and references.** Items are `D1`, `Q1`, `F1`, `C1`, `T1`,"}
+    - {id: no-edit-closed-session, placement: check, status: planned, check: "hook: a closed session file is not changed", exists: false, text: "**Links point backward in time. Never edit a closed file to"}
+    - {id: locked-decisions-in-ledger, placement: on-demand, status: live, text: "**Locked decisions live in the ledger**, as `origin: user` or"}
+    - {id: ledger-yaml-parse, placement: review, status: planned, text: "YAML keys are snake_case. Never parse these blocks with regex."}
+    - {id: run-session-lint, repeats: close-ledger, text: "Run the linter from any repo (exit 1 on any error):"}
+    - {id: start-read-agents, repeats: read-agents-md, text: "Read `AGENTS.md` (always)"}
+    - {id: start-read-session, repeats: read-active-session, text: "Check for a session file: `ls .session/`. If a dated `.md` file"}
+    - {id: start-set-active, repeats: session-start-run, text: "For a conforming file, set `status: active` and append a `runs`"}
+    - {id: start-read-status, repeats: read-status, text: "Read `docs/STATUS.md` if it exists (Next Steps, Technical Debt)"}
+    - {id: start-skim-adrs, repeats: skim-adrs, text: "Skim `specs/adr/index.md` if it exists; open only the ADRs the"}
+    - {id: start-confirm, repeats: confirm-goal, text: "Confirm your understanding of the **Goal** and **Constraints**"}
+    - {id: start-ask-session, repeats: read-active-session, text: "If no session file exists, ask the user if there's a session to"}
+    - {id: during-ledger, repeats: ledger-as-you-go, text: "Record decisions, questions, findings, checks, debt and"}
+    - {id: during-constraint, repeats: surface-constraints, text: "If a constraint or out-of-scope boundary is hit, surface it"}
+    - {id: template-unchanged, placement: check, status: live, check: "generate --check", exists: true, text: "Never edit the `_template.md` in a repo: it is a generated copy."}
+    - {id: close-steps, repeats: close-ledger, text: "Close the ledger: fill this run's `summary` and `commits`, set"}
+    - {id: close-promote, repeats: offer-adr, text: "Identify any decisions that should be promoted to an ADR"}
+    - {id: close-offer-adr, repeats: offer-adr, text: "Offer to write them: each durable decision gets a new numbered"}
+    - {id: adr-index-row, placement: check, status: planned, check: "verify: every ADR file has an index row", exists: false, text: "Append each new ADR to `specs/adr/index.md`; if it supersedes"}
+    - {id: close-review-log, repeats: review-log-entry, text: "Append an entry to the **Review Log** (see below)"}
+    - {id: close-status, placement: on-demand, status: live, text: "Update `docs/STATUS.md`: remove completed **Next Steps** and"}
+    - {id: close-checklist, repeats: docs-with-close, text: "Follow the Session Close Checklist (docs, deps, commit)"}
+    - {id: close-one-commit, repeats: docs-with-close, text: "Commit these updates together with the session file closure,"}
+    - {id: review-log-place, placement: check, status: planned, check: "verify: with review-log-entry", exists: false, text: "Entries go straight into"}
+    - {id: review-log-header, repeats: review-log-place, text: "If the file doesn't exist, create it with the header `# Review"}
+    - {id: review-log-shape, placement: on-demand, status: live, text: "Shape: `**YYYY-MM-DD — Title**` followed by one paragraph"}
+    - {id: review-log-not-changelog, repeats: review-log-place, text: "Never put Review Log entries in `CHANGELOG.md`. It is a"}
+    - {id: review-log-on-demand, placement: on-demand, status: live, text: "The log is history. Read it when you need the background of an"}
+    - {id: checklist-docs, repeats: docs-with-close, text: "Were any docs updated to match what was built? If not, offer to"}
+    - {id: checklist-deferred, placement: on-demand, status: live, text: "Are there any deferred decisions or known issues worth noting"}
+    - {id: checklist-deps, placement: on-demand, status: live, text: "Have any new dependencies been added that need recording in the"}
+    - {id: checklist-commit, repeats: merge-no-ff, text: "Is there anything that should be committed that hasn't been?"}
+    - {id: checklist-light, placement: on-demand, status: live, text: "Keep this lightweight — one short prompt, not an interrogation."}
+
+  std-neo4j:
+    - {id: neo4j-shared-library, repeats: connect-through-lifeos-neo4j, text: "All lifeos projects that require a Neo4j connection must import"}
+    - {id: prefer-get-context, placement: on-demand, status: live, text: "Prefer `get_context()` over `get_driver()` _(recommended)_ — it"}
+    - {id: close-only-your-own, placement: review, status: planned, text: "Any function that accepts an optional ConnectionContext must"}
+    - {id: integration-skip, placement: check, status: planned, check: "conftest and skipif in each repo", exists: true, text: "Skip condition: test skips gracefully if config or credentials"}
+    - {id: conftest-dotenv, placement: check, status: planned, check: "conftest and skipif in each repo", exists: true, text: "`conftest.py` must call `load_dotenv()` before collection to"}
+    - {id: cypher-merge, repeats: idempotent-writes, text: "All MERGE statements must be **idempotent** — use `MERGE`,"}
+    - {id: cypher-escape, repeats: no-raw-cypher-values, text: "Pass values as parameters — never f-string raw user data into"}
+    - {id: cypher-datetime, placement: review, status: planned, text: "Timestamps are UTC. Make a datetime from an ISO string"}
+    - {id: cypher-one-timestamp, placement: review, status: planned, text: "Ensure consistant timestamps (by generating in python when"}
+    - {id: schema-if-not-exists, placement: check, status: planned, check: "verify: Cypher check", exists: false, text: "Use `IF NOT EXISTS` on all `CREATE CONSTRAINT` and `CREATE"}
+    - {id: on-create-on-match, placement: review, status: planned, text: "Use `ON CREATE SET` / `ON MATCH SET` to separate immutable and"}
+    - {id: with-after-merge, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "Always use `WITH` between `MERGE` → `MATCH` transitions to"}
+    - {id: carry-with-variables, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "When using multiple `WITH` clauses inside a subquery, carry"}
+    - {id: node-timestamps, placement: review, status: planned, text: "All nodes should contain `createdEpochMillis` and"}
+    - {id: no-exists-property, placement: check, status: planned, check: "verify: Cypher check", exists: false, text: "Use `n.prop IS NOT NULL` instead of `exists(n.prop)`"}
+    - {id: parameterized-false, placement: on-demand, status: live, text: "If `\"parameterized\": false` is present in the request, use"}
+    - {id: merge-stable-key, placement: review, status: planned, text: "Never MERGE on nullable or optional properties — use a reduced"}
+    - {id: no-triple-quotes, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "When setting string properties, do not use Python-style triple"}
+    - {id: cypher-output-fenced, placement: on-demand, status: live, text: "When Cypher is the requested output, wrap it in triple"}
+    - {id: call-only-when-needed, placement: on-demand, status: live, text: "Use a `CALL` subquery when part of one statement"}
+    - {id: call-explicit-variables, placement: check, status: planned, check: "verify: Cypher check", exists: false, text: "Pass external variables explicitly in the call signature: `CALL"}
+    - {id: call-no-semicolon, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "Semicolons are not allowed inside a `CALL () {}` block"}
+    - {id: call-return-before-order, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "After `CALL () {procedure} YIELD ...`, you must `RETURN`"}
+    - {id: with-after-semicolon, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "A statement may start with `WITH`, but only to define new values:"}
+    - {id: cypher-no-new-types, repeats: no-invented-labels, text: "Never invent new relationship types ad hoc — define them"}
+    - {id: type-naming, placement: check, status: planned, check: "verify: with no-invented-labels", exists: false, text: "Relationship type names: `SCREAMING_SNAKE_CASE`, verb-phrase"}
+    - {id: document-types, repeats: no-invented-labels, text: "Document all relationship types used by a project in its"}
+    - {id: document-labels, repeats: no-invented-labels, text: "Document all node labels used by a project in its"}
+    - {id: apoc-stream, placement: on-demand, status: live, text: "Use `stream: true` with a null file path for all APOC exports —"}
+    - {id: apoc-plain, placement: on-demand, status: live, text: "Use `format: plain` to avoid `:begin` / `:commit` markers that"}
+    - {id: import-constraint-first, placement: review, status: planned, text: "Always prepend `CREATE CONSTRAINT UNIQUE_IMPORT_NAME IF NOT"}
+    - {id: await-indexes, placement: review, status: planned, text: "Always append `CALL db.awaitIndexes(300)` after all schema"}
+    - {id: no-simple-split, placement: check, status: planned, check: "verify: split on a semicolon", exists: false, text: "When splitting multi-statement Cypher for import, never use"}
+    - {id: dynamic-label-distinct, placement: review, status: planned, text: "Before dynamic label loops: `COLLECT(DISTINCT label)` then"}
+    - {id: maps-as-json, placement: review, status: planned, text: "Maps cannot be stored directly as node properties — encode as"}
+    - {id: dont-create, repeats: idempotent-writes, text: "**Don't** use `CREATE` for nodes that may already exist —"}
+    - {id: dont-fstring, repeats: no-raw-cypher-values, text: "**Don't** f-string user data directly into Cypher — pass it"}
+    - {id: dont-loop-timestamps, repeats: cypher-one-timestamp, text: "**Don't** generate timestamps inside loops — pass session"}
+    - {id: constraints-file-first, placement: review, status: planned, text: "**Don't** run constraint files out of order —"}
+    - {id: dont-cross-semicolon, repeats: with-after-semicolon, text: "**Don't** expect a variable to survive a semicolon"}
+    - {id: dont-merge-nullable, repeats: merge-stable-key, text: "**Don't** MERGE on nullable properties — use a reduced stable"}
+    - {id: dont-exists, repeats: no-exists-property, text: "**Don't** use `exists(n.prop)` on a property"}
+    - {id: dont-store-maps, repeats: maps-as-json, text: "**Don't** store maps as node properties — encode as JSON strings"}
+    - {id: dont-undocumented-types, repeats: no-invented-labels, text: "**Don't** add new relationship types or node labels without"}
+    - {id: dont-own-driver, repeats: connect-through-lifeos-neo4j, text: "**Don't** implement your own `get_driver()` or profile loader —"}
+    - {id: dont-hardcode-uri, repeats: no-hardcoded-values, text: "**Don't** hardcode Neo4j URIs or credentials anywhere — always"}
+    - {id: capabilities-explicit, placement: review, status: planned, text: "**Don't** call `detect_capabilities()` inside `get_context()` —"}
+    - {id: dont-close-foreign, repeats: close-only-your-own, text: "**Don't** close a ConnectionContext you didn't create"}
+    - {id: session-per-unit, placement: review, status: planned, text: "**Don't** share sessions across major operations — one session"}
+    - {id: no-global-context, placement: check, status: planned, check: "verify: module-level get_context", exists: false, text: "**Don't** store `ConnectionContext` as a module-level global —"}
+
+  std-agent-claude:
+    - {id: claude-shared-rules-elsewhere, placement: check, status: planned, check: "standards lint", exists: true, text: "**Loading.** Claude Code reads `CLAUDE.md`, a bridge file whose"}
+    - {id: complete-files, placement: on-demand, status: live, text: "**Without filesystem access** (files uploaded to a chat),"}
+
+  std-infra-ops:
+    - {id: infra-ask-first, repeats: ask-before-host-change, text: "**Read freely, ask before changing.** Read-only inspection runs"}
+    - {id: one-host-one-change, repeats: rollback-first, text: "**One host, one change, then verify.** Do not batch changes"}
+    - {id: rollback-in-ledger, repeats: rollback-first, text: "**Write the rollback down before the change.** The exact"}
+    - {id: scripts-over-adhoc, placement: on-demand, status: live, text: "Prefer the repo's scripts (with `--dry-run` first) over ad-hoc"}
+    - {id: backup-naming, placement: on-demand, status: live, text: "Before editing any file on a host, copy it. Inside the repo,"}
+    - {id: keep-backups, placement: on-demand, status: live, text: "Never overwrite or delete an existing backup. Clearing out old"}
+    - {id: app-export-first, placement: on-demand, status: live, text: "For app-managed state (Pi-hole, router UIs, Docker volumes),"}
+    - {id: way-back-in, repeats: keep-access, text: "Any change that can cut off the access the session is using"}
+    - {id: name-fallback, placement: on-demand, status: live, text: "Name the fallback: a second open session, console / IPMI / KVM,"}
+    - {id: self-reverting-commands, placement: on-demand, status: live, text: "Prefer commands that revert on their own: `netplan try` over"}
+    - {id: infra-keep-access, repeats: keep-access, text: "Never take down the interface or VPN path the session is using"}
+    - {id: prove-resolver, placement: on-demand, status: live, text: "Before pointing a host at a new resolver, prove it answers:"}
+    - {id: infra-sudo, repeats: sudo-single-command, text: "Use `sudo` for the single command that needs it. Never open a"}
+    - {id: no-weaker-privilege, repeats: sudo-single-command, text: "Never weaken privilege controls to make a task easier: no"}
+    - {id: no-sudo-password, repeats: sudo-single-command, text: "Never store or pass a sudo password: no `echo … | sudo -S`, no"}
+    - {id: sudo-hand-over, placement: on-demand, status: live, text: "If sudo needs a password the session can't supply, stop and"}
+    - {id: host-record-exists, placement: check, status: planned, check: "verify: hosts/<host>/README.md", exists: false, text: "Every host the repo manages has an inventory record"}
+    - {id: host-record-first, placement: on-demand, status: live, text: "Read a host's record before acting on it. When you learn"}
+    - {id: dns-repo-is-truth, placement: on-demand, status: live, text: "**The repo is the source of truth.** Adlists, allow/deny lists,"}
+    - {id: pihole-version-first, placement: on-demand, status: live, text: "**Check the version first** (`pihole -v`). The config layout"}
+    - {id: pihole-verify-server, placement: on-demand, status: live, text: "**Verify every change by querying the server**, not the"}
+    - {id: pihole-one-at-a-time, placement: on-demand, status: live, text: "**With more than one Pi-hole**, change one, verify it, then"}
+    - {id: keep-fallback-resolver, placement: on-demand, status: live, text: "Keep a fallback resolver until the change is verified, and"}
+    - {id: verify-each-change, placement: on-demand, status: live, text: "After each change, run the check that proves it worked: the"}
+    - {id: unchecked-not-done, placement: on-demand, status: live, text: "A change with no check, or a failed one, is not done: roll"}
+
+  std-ops-project:
+    - {id: record-layout, placement: review, status: planned, text: "Adapt this to the repo, and record the actual layout in"}
+    - {id: ops-config-files, repeats: no-hardcoded-values, text: "Hostnames, IPs, ports and paths live in config files"}
+    - {id: ops-secrets, repeats: no-secrets, text: "Secrets live only in `.env` / `*.env` files or host-local files"}
+    - {id: rotate-leaked-secret, placement: on-demand, status: live, text: "Never commit private keys, VPN or Tailscale auth keys, API"}
+    - {id: secret-file-mode, placement: on-demand, status: live, text: "Secret files on hosts are mode `600` and owned by the account"}
+    - {id: ops-readme, repeats: readme-quickstart, text: "`README.md` with a Quick Start showing the most common tasks as"}
+    - {id: ops-architecture, repeats: architecture-exists, text: "`ARCHITECTURE.md` describing the hosts, the network (subnets,"}
+    - {id: ops-component-table, repeats: architecture-component-table, text: "`ARCHITECTURE.md` must include a component table: Component |"}
+    - {id: script-help, repeats: script-header, text: "Every script documents itself in its header comment and"}
+    - {id: runbook, placement: review, status: planned, text: "A procedure with more than a couple of manual steps gets a"}
+
+  std-ops-shell:
+    - {id: bash-shebang, placement: check, status: planned, check: "shellcheck", exists: false, text: "**Bash** for scripts (`#!/usr/bin/env bash`). Assume bash ≥ 4.4"}
+    - {id: posix-only-when-needed, placement: on-demand, status: live, text: "**POSIX `sh`** only for scripts that must run where bash is"}
+    - {id: shellcheck, placement: check, status: planned, check: "shellcheck -x", exists: false, text: "**Lint**: `shellcheck -x` must be clean for every script."}
+    - {id: shfmt, placement: auto-fix, status: planned, check: "shfmt -i 4 -ci -d", exists: false, text: "**Format**: `shfmt -i 4 -ci` (4-space indent, indented `case`"}
+    - {id: yaml-json-valid, placement: check, status: planned, check: "verify: yamllint and jq", exists: false, text: "**YAML / JSON config**: 2-space YAML indent; validate with"}
+    - {id: python-helpers, placement: on-demand, status: live, text: "**Python is allowed for helpers that outgrow shell**"}
+    - {id: strict-mode, placement: check, status: planned, check: "verify: set -euo pipefail", exists: false, text: "Start every bash script with `set -euo pipefail`. A script that"}
+    - {id: script-header, placement: check, status: planned, check: "verify: header comment and --help", exists: false, text: "Every script opens with a header comment: one-line purpose,"}
+    - {id: quote-expansions, placement: check, status: planned, check: "shellcheck", exists: false, text: "Quote every expansion (`\"$var\"`, `\"$@\"`). Use `[[ … ]]` for"}
+    - {id: main-function, placement: check, status: planned, check: "verify: main runs only when the script is executed", exists: false, text: "Put logic in functions, and call `main` only when the script is"}
+    - {id: dry-run, placement: review, status: planned, text: "Anything that changes a host takes `--dry-run`. A dry run"}
+    - {id: idempotent-scripts, placement: review, status: planned, text: "Scripts are idempotent: a second run with the same inputs"}
+    - {id: mktemp, placement: check, status: planned, check: "verify: fixed paths in /tmp", exists: false, text: "Create temp files with `mktemp` and clean them up with `trap …"}
+    - {id: no-parse-ls, placement: check, status: planned, check: "shellcheck", exists: false, text: "Never parse `ls` output. Use globs or `find -print0` with `read"}
+    - {id: nonzero-with-message, placement: review, status: planned, text: "Exit non-zero on failure, with a message that names what failed"}
+    - {id: executable-bit, placement: check, status: planned, check: "verify: file mode in git", exists: false, text: "Executable entry points are `chmod +x` and committed that way"}
+    - {id: stdout-stderr, placement: review, status: planned, text: "Data goes to stdout; diagnostics, progress and errors go to"}
+    - {id: shell-emoji, repeats: status-emoji, text: "Status emoji for human-facing output: `✅` success, `🔍`"}
+    - {id: shell-log-line, placement: check, status: planned, check: "a test in the scheduled scripts' repo", exists: true, text: "Scheduled scripts (cron, systemd timers) log one line per"}
+    - {id: shell-no-secret-log, repeats: no-secrets, text: "Never log a secret. Mask tokens and passwords even at debug"}
+    - {id: preconditions-first, placement: review, status: planned, text: "Check preconditions up front (required commands with `command"}
+    - {id: loop-continue, repeats: one-bad-record, text: "A loop that only reads, or whose items do not affect each other,"}
+    - {id: loop-stop-on-change, placement: review, status: planned, text: "A loop that changes hosts checks each host before it goes on"}
+    - {id: bounded-retry, placement: review, status: planned, text: "Retry only operations that are safe to repeat, with a bounded"}
+
+  std-llm:
+    - {id: two-pass, placement: on-demand, status: live, text: "Some large/remote reasoning models fight structured-output"}
+    - {id: never-raises, placement: check, status: planned, check: "a test in each pipeline", exists: false, text: "**Never-raises contract (hard rule):** `run_pass1()` and"}
+    - {id: not-two-pass, placement: on-demand, status: live, text: "A single small/fast model that reliably emits valid structured"}
+    - {id: bounded-chunks, placement: review, status: planned, text: "Any LLM call over a variable-length collection (columns,"}
+    - {id: separate-chunk-sizes, placement: review, status: planned, text: "Pass-specific chunk sizes are independent config values, not"}
+    - {id: chunk-floor, placement: check, status: planned, check: "a test in each pipeline", exists: false, text: "Enforce a minimum-floor guard on every configured chunk size so"}
+    - {id: stable-chunk-order, placement: review, status: planned, text: "Any query or iteration that feeds a chunking loop **must** have"}
+    - {id: chunk-failure, repeats: one-bad-record, text: "Never let a chunk failure crash the whole run — catch at the"}
+    - {id: chunk-label-in-logs, placement: review, status: planned, text: "Thread the chunk index/label through every log line inside a"}
+    - {id: cap-raw-output, placement: review, status: planned, text: "Cap raw-output error logging length at `ERROR` (e.g. first 1000"}
+    - {id: llm-api-key, repeats: no-secrets, text: "An API key never stands in this file."}
+    - {id: llm-config-only, repeats: no-hardcoded-values, text: "Role names (`reasoning`, `chat`, or other names as a project"}
+    - {id: max-tokens, placement: review, status: planned, text: "`max_tokens` **must** always be set explicitly for"}
+    - {id: key-migration, placement: on-demand, status: live, text: "When renaming a config key, read both the old and new names,"}
+    - {id: suppress-thinking, placement: review, status: planned, text: "Models that emit internal `<think>...</think>` blocks must have"}
+    - {id: strip-thinking, placement: check, status: planned, check: "a test in each pipeline", exists: false, text: "Suppression flags are not universally honored. Strip"}
+    - {id: defensive-json, placement: on-demand, status: live, text: "Extraction-role output (\"return a JSON array\") fails in more"}
+    - {id: fence-before-parse, placement: check, status: planned, check: "a test in each pipeline", exists: false, text: "**Fence-stripping before parsing.** A fenced payload (````"}
+    - {id: recover-only-after-failure, placement: check, status: planned, check: "a test in each pipeline", exists: false, text: "**Truncation recovery only after a parse failure, never"}
+    - {id: fields-per-project, placement: on-demand, status: live, text: "`structural_fields` and `value_aliases` are supplied"}
+    - {id: no-prose-sanitizing, placement: check, status: planned, check: "a test in each pipeline", exists: false, text: "**Structural vs. free-form fields:** only sanitize values for"}
+    - {id: prefilter-before-chunking, placement: review, status: planned, text: "Keep pre-filter logic separate from, and prior to, chunking —"}
+    - {id: prefilter-log, placement: review, status: planned, text: "Log every pre-filter exclusion with its reason at `DEBUG`, so"}
+    - {id: parallel-is-optional, placement: on-demand, status: live, text: "**This is an optional pattern, not a default requirement.**"}
+    - {id: dont-unbounded, repeats: bounded-chunks, text: "**Don't** send an unbounded collection to an LLM call — always"}
+    - {id: dont-derive-size, repeats: separate-chunk-sizes, text: "**Don't** derive one pass's chunk size from another's — set"}
+    - {id: dont-unordered, repeats: stable-chunk-order, text: "**Don't** iterate an unordered aggregation into a chunking loop"}
+    - {id: dont-raise, repeats: never-raises, text: "**Don't** let `run_pass1()` / `run_pass2()` raise on failure —"}
+    - {id: dont-unset-max-tokens, repeats: max-tokens, text: "**Don't** leave `max_tokens` unset on an extraction-role call —"}
+    - {id: dont-trust-flag, repeats: strip-thinking, text: "**Don't** trust a thinking-suppression flag alone — strip"}
+    - {id: partial-not-success, placement: check, status: planned, check: "a test in each pipeline", exists: false, text: "**Don't** treat a truncation-recovery parse as a clean success"}
+    - {id: dont-sanitize-prose, repeats: no-prose-sanitizing, text: "**Don't** sanitize free-form/prose fields for non-ASCII content"}
+    - {id: dont-parallel-first, repeats: parallel-is-optional, text: "**Don't** reach for the producer/consumer parallel pipeline"}
+    - {id: dont-hardcode-model, repeats: no-hardcoded-values, text: "**Don't** hardcode model names, base URLs, or timeouts in"}

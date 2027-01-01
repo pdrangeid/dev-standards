@@ -10,6 +10,7 @@ module: llm
 order: 130
 summary: Two-pass pipelines, chunking, LLM config and defensive JSON extraction.
 read_when: Writing code that calls an LLM
+trigger: {imports: [openai, anthropic, ollama, litellm, httpx], dependencies: [openai, anthropic, ollama, litellm, httpx]}
 ---
 # LLM pipelines
 
@@ -74,9 +75,13 @@ unbounded collection in one call.
 
   ```python
   MIN_CHUNK = 10
-  for label, val in (("pass1_chunk_size", pass1_chunk_size), ("pass2_chunk_size", pass2_chunk_size)):
+  sizes = {"pass1_chunk_size": pass1_chunk_size, "pass2_chunk_size": pass2_chunk_size}
+  for label, val in sizes.items():
       if val < MIN_CHUNK:
-          logger.warning("llm.%s.%s %d is below minimum %d — using %d", section, label, val, MIN_CHUNK, MIN_CHUNK)
+          logger.warning(
+              "llm.%s.%s %d is below the minimum, using %d", section, label, val, MIN_CHUNK
+          )
+          sizes[label] = MIN_CHUNK
   ```
 
 ### Chunk-boundary determinism (named pitfall)
@@ -108,14 +113,12 @@ llm:
   reasoning:                     # Pass 1 — large/remote model, prose or long-form output
     base_url: "http://localhost:11434"
     model: "gemma3:4b"
-    api_key: "ollama"
     timeout_seconds: 600
     extra_params: {}
 
   extraction:                          # Pass 2 — small/local model, structured 
     base_url: "http://localhost:11434"
     model: "gemma3:4b"
-    api_key: "ollama"
     timeout_seconds: 120
     max_tokens: 4096
     extra_params:
@@ -127,6 +130,8 @@ llm:
     pass2_chunk_size: 12
 ```
 
+- An API key never stands in this file. `config.py` reads it from `.env`. Ollama ignores the
+  key, but a client that insists on one can get any non-empty text from there.
 - Role names (`reasoning`, `chat`, or other names as a project needs them)
   are config sections under `llm.*` — never hardcode model names, base URLs,
   or timeouts in source.
@@ -159,8 +164,8 @@ def get_chunk_params(cfg: dict, section: str) -> dict:
         )
         pass1_chunk_size = pass2_chunk_size = int(old_chunk)
     else:
-        pass1_chunk_size = int(pass1_raw or 25)
-        pass2_chunk_size = int(pass2_raw or 12)
+        pass1_chunk_size = int(25 if pass1_raw is None else pass1_raw)
+        pass2_chunk_size = int(12 if pass2_raw is None else pass2_raw)
 
     MIN_CHUNK = 10
     for label, val in (("pass1_chunk_size", pass1_chunk_size), ("pass2_chunk_size", pass2_chunk_size)):
@@ -308,24 +313,25 @@ def _parse_json_array(raw: str, label: str = "") -> tuple[list[dict], bool]:
     AND when truncation recovery was used — callers must treat a recovered
     result as partial, not a clean success.
     """
-    cleaned = _strip_thinking(_strip_fences(raw))
+    cleaned = _strip_fences(_strip_thinking(raw))
     cleaned = _sanitize_json(cleaned)
     partial = False
 
     try:
         parsed = json.loads(cleaned)
     except json.JSONDecodeError as exc:
-        logger.error("JSON parse failed%s: %s\nRaw (first 1000 chars):\n%s", label, exc, raw[:1000])
         logger.debug("Full raw output%s:\n%s", label, raw)
-
-        recovered = _truncation_recovery(cleaned)
-        if recovered != cleaned:
-            try:
-                parsed = json.loads(recovered)
-                partial = True
-            except json.JSONDecodeError:
-                return [], False
-        else:
+        try:
+            # Logs a warning when it cuts something off; raises again if that is no help.
+            parsed = json.loads(_truncation_recovery(cleaned))
+            partial = True
+        except json.JSONDecodeError:
+            logger.error(
+                "JSON parse failed%s: %s\nRaw (first 1000 chars):\n%s",
+                label,
+                exc,
+                raw[:1000],
+            )
             return [], False
 
     if not isinstance(parsed, list):

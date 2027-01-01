@@ -10,6 +10,7 @@ base: python
 order: 15
 summary: How to write a delegated task, run it, review the branch and handle a hand-back.
 read_when: Building a feature, fixing a bug or refactoring in a Python repo
+trigger: {paths: ["**/*.py", "pyproject.toml"]}
 ---
 # Delegating code to the local model
 

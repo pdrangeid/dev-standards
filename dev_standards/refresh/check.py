@@ -14,7 +14,7 @@ from dev_standards.standards.render import FAIL_BYTES, size_status
 from dev_standards.workspace.generate import compile_target, kind
 from dev_standards.workspace.manifest import Manifest, load_manifest
 from dev_standards.workspace.models import RepoTarget, Workspace, load_target
-from dev_standards.workspace.render import Drift, diff_plan, owner
+from dev_standards.workspace.render import Drift, drift_of, owner
 
 from .git_state import GitError, ineligible, revision, top_folder
 from .managed import ManagedList, ManagedTarget
@@ -152,7 +152,7 @@ def _inspect(
             ),
             None,
         )
-    drift = diff_plan(root, plan)
+    drift = drift_of(ws, root, library, plan)
     changes: list[Change] = []
     reviews: list[str] = []
     old = load_manifest(root)

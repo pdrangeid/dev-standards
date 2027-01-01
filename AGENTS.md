@@ -47,6 +47,8 @@ Before you modify any file:
    task, and skip superseded ones.
 6. Read `ARCHITECTURE.md` of the repo you are about to change, if it has one.
 7. Read every detailed standard whose "Read before" entry (section 4) matches the task.
+   Before you add a kind of file that this repo does not have yet, also run
+   `dev-standards rules --for <file>`: it prints the rules for that file.
 8. Confirm your understanding of the goal and constraints before you start.
 
 ## 3. Mandatory principles
@@ -82,9 +84,9 @@ These hold for every agent and every task. The detailed standards add to them.
 
 ### Branches and promotion gates
 
-- `main` is stable, `develop` is integration, and all active work happens on `feature/*`.
-- You may commit on `feature/*` and `develop`. Never merge or push to `main`: that is
-  always a deliberate human action.
+- `main` is stable and `develop` is integration. Work happens on `feature/*` branches.
+  `develop` takes merges, plus small session or docs commits.
+- Never merge or push to `main`: that is always a deliberate human action.
 - Merge with `--no-ff`. Commit before ending a session.
 
 ### Parsed logs
@@ -107,6 +109,7 @@ file states its tier: `Mandatory` (every agent must honor it), `Recommended`, `O
 | Adding log output to Python code | [`docs/standards/python-logging.md`](docs/standards/python-logging.md) | Mandatory |
 | Changing logs, run summaries or package names of a scheduled or parsed tool | [`docs/standards/logging-contract.md`](docs/standards/logging-contract.md) | Mandatory |
 | Creating modules, reading configuration, handling errors or writing project docs | [`docs/standards/python-project.md`](docs/standards/python-project.md) | Mandatory |
+| Writing or changing a shell script or ops helper | [`docs/standards/ops-shell.md`](docs/standards/ops-shell.md) | Mandatory |
 | A module, command, flag, config key or data flow starts working or changes | [`docs/standards/documentation-currency.md`](docs/standards/documentation-currency.md) | Mandatory |
 | Branching, merging, tagging or pushing | [`docs/standards/git-workflow.md`](docs/standards/git-workflow.md) | Mandatory |
 | Starting, updating or closing a session file, or writing an ADR | [`docs/standards/session-management.md`](docs/standards/session-management.md) | Mandatory |
@@ -115,8 +118,8 @@ file states its tier: `Mandatory` (every agent must honor it), `Recommended`, `O
 ## 5. Session protocol
 
 Session files are `.session/YYYY-MM-DD-topic.md`, copied from `.session/_template.md`
-(never edit the template). Read the session management standard (section 4) before you
-create, update or close one.
+(never edit that copy: the template's source is in dev-standards). Read the session
+management standard (section 4) before you create, update or close one.
 
 - **Start:** set the file's `status: active` and add a `runs` entry.
 - **During:** record decisions, questions, findings, checks, debt and blockers in the

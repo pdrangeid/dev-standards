@@ -7,8 +7,9 @@ load_mode: bootstrap
 section: principles
 order: 20
 summary: Where agents may commit, and which promotions only a human performs.
+trigger: always
 ---
-- `main` is stable, `develop` is integration, and all active work happens on `feature/*`.
-- You may commit on `feature/*` and `develop`. Never merge or push to `main`: that is
-  always a deliberate human action.
+- `main` is stable and `develop` is integration. Work happens on `feature/*` branches.
+  `develop` takes merges, plus small session or docs commits.
+- Never merge or push to `main`: that is always a deliberate human action.
 - Merge with `--no-ff`. Commit before ending a session.

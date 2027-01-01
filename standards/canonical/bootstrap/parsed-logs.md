@@ -8,6 +8,7 @@ section: principles
 base: python
 order: 30
 summary: Job logs are a machine-read contract between tools.
+trigger: {paths: ["**/*.py", "pyproject.toml"]}
 ---
 - Logs of scheduled jobs are parsed by other tools. Before changing a logger name, log
   format, level or summary line, read the logging contract (section 4).

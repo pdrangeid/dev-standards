@@ -10,6 +10,7 @@ base: ops
 order: 60
 summary: Bash conventions, shellcheck, dry runs, idempotency, output streams and errors.
 read_when: Writing or changing a shell script or ops helper
+trigger: {paths: ["**/*.sh"], shebangs: [sh, bash]}
 ---
 # Shell scripts and ops tooling
 
@@ -38,9 +39,14 @@ read_when: Writing or changing a shell script or ops helper
 - Every script opens with a header comment: one-line purpose, `Usage:`, flags, and
   what it changes. It also answers `-h` / `--help` with the same text.
 - Quote every expansion (`"$var"`, `"$@"`). Use `[[ … ]]` for tests in bash.
-  Declare function variables `local`.
-- Put logic in functions and end with `main "$@"`, so the script can be sourced in
-  tests without running.
+  Declare function variables `local` in bash; plain `sh` does not guarantee it.
+- Put logic in functions, and call `main` only when the script is executed. Then a test can
+  source it without running it. End a bash script with:
+  ```bash
+  if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+      main "$@"
+  fi
+  ```
 - Anything that changes a host takes `--dry-run`. A dry run prints each command it
   would run and changes nothing.
 - Scripts are idempotent: a second run with the same inputs changes nothing and
@@ -60,7 +66,8 @@ read_when: Writing or changing a shell script or ops helper
 - Status emoji for human-facing output: `✅` success, `🔍` discovery / scanning,
   `⚠️` warning, `❌` failure. _(recommended)_
 - Scheduled scripts (cron, systemd timers) log one line per event, as
-  `YYYY-MM-DD HH:MM:SS [LEVEL] <script>: <message>`, with `LEVEL` one of `INFO`,
+  `YYYY-MM-DD HH:MM:SS [LEVEL] <script>: <message>`. Write `<script>` with underscores, such
+  as `nightly_backup`: the log parser rejects a hyphen. Use `LEVEL` one of `INFO`,
   `WARNING`, `ERROR`. `WARNING` means degraded but the run continues, and `ERROR`
   means a unit of work failed. Each run ends with one `SUMMARY key=value …` line
   carrying its counts and status.
@@ -70,6 +77,9 @@ read_when: Writing or changing a shell script or ops helper
 
 - Check preconditions up front (required commands with `command -v`, required
   variables, reachable host) and fail before changing anything.
-- In a loop over hosts or items, one failure must not abort the rest: record it,
-  continue, and report every failure at the end with a non-zero exit.
+- A loop that only reads, or whose items do not affect each other, goes on after a failure:
+  record it, continue, and report every failure at the end with a non-zero exit.
+- A loop that changes hosts checks each host before it goes on to the next, and stops at the
+  first failure. Report which hosts were changed,
+  which one failed and which were not reached, and exit non-zero.
 - Retry only operations that are safe to repeat, with a bounded count and a delay.

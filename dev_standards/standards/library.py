@@ -14,6 +14,7 @@ import yaml
 from pydantic import ValidationError
 
 from .models import Classification, LoadMode, Standard, StandardMeta, StandardsError
+from .rules import lint_rules
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +115,8 @@ def _lint_one(std: Standard, root: Path) -> list[str]:
     problems = []
     if std.meta.load_mode is not _DIRS[folder]:
         problems.append(f"{rel}: {folder}/ needs load_mode {_DIRS[folder].value}")
+    if std.meta.trigger is None:
+        problems.append(f"{rel}: no trigger (always, manual, or a mapping)")
     in_agent_dir = folder == "agent-specific"
     if (std.meta.classification is Classification.agent_specific) != in_agent_dir:
         problems.append(
@@ -150,4 +153,8 @@ def lint_library(root: Path) -> list[str]:
             if key in seen:
                 problems.append(f"duplicate {attr} {key}: {seen[key]} and {std.path}")
             seen[key] = std.path
+    if len(loaded) == len(standard_files(root)):
+        # Only with every standard loaded: a standard that failed to load would
+        # otherwise be reported as an unknown standard.
+        problems += lint_rules(root, loaded)
     return problems

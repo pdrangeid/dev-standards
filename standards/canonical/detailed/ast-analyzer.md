@@ -10,6 +10,7 @@ module: ast-analyzer
 order: 140
 summary: Two-pass analysis, entity IDs, node and relationship vocabulary, output envelope.
 read_when: Changing codebase-graph-analyzer extraction or output
+trigger: manual
 ---
 # Codebase graph analyzer (AST)
 
@@ -82,7 +83,9 @@ Use `has_label(entity, label)` helper — never do `entity["type"] == label` dir
 
 ## `safe_primitive()` — Always Use for Property Values
 
-Neo4j cannot store `dict` or `list` as node properties. Always wrap uncertain values:
+Neo4j cannot store a `dict`, or a `list` with nested or mixed values, as a node property. It can
+store a list of simple values, but this project encodes every list as JSON text, so that queries
+find one form. Always wrap uncertain values:
 ```python
 def safe_primitive(val):
     if isinstance(val, (dict, list)):
