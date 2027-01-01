@@ -255,6 +255,9 @@ runs:
       Instructions 1, 2, 3 and 5. Converted rules.yaml (Instruction 4)
       and delegated its lint (task dev-standards-rules-lint: ready for review on the first attempt, merged
       after one correction, F13). Built the rule explorer for Instruction 6.
+      Instruction 7: dev-standards-trigger-resolver was handed back unwritten (the model spent one turn of
+      23,558 tokens and stopped), so it was split. trigger-paths passed at once, trigger-contents on the second
+      attempt, trigger-preview at once. Ran the preview on 18 repos (Instruction 8).
     commits: [dev-standards@54140a3, dev-standards@a06149e, dev-standards@c74319e]
 outcome: null
 decisions:
@@ -469,6 +472,17 @@ questions:
       _template.md in a repo is a generated copy. To change the template, edit its source in dev-standards.
     status: open
     required_before: Instruction 13
+  - id: Q10
+    text: >-
+      Should datasource-graph-analyzer get the neo4j module by hand (F16)? Recommended: yes.
+    status: open
+    required_before: Instruction 11
+  - id: Q11
+    text: >-
+      What should llm-stack get (F17)? Recommended: python-tooling, python-cli, python-logging, logging-contract
+      and parsed-logs, and an exclude for python-project and both delegation standards.
+    status: open
+    required_before: Instruction 11
 findings:
   - id: F1
     kind: drift
@@ -557,6 +571,28 @@ findings:
     text: >-
       The delegated lint crashed on a rules.yaml that is not UTF-8. The tests had not covered it. Fixed
       with a test.
+  - id: F14
+    kind: bug
+    text: >-
+      Review of the delegated resolver found two faults that the tests missed, both fixed with a test. Python
+      files with a byte-order mark were skipped, and syntax warnings of other people's code were printed.
+  - id: F15
+    kind: confirmation
+    text: >-
+      The preview of 18 repos gives 23 additions in 11 repos, in about one second. It finds the 8 known gaps.
+      The other three are lifeos-embeddings, lifeos-ingestor and lifeos-synaptex, for llm through httpx. The
+      three repos of D25 get what Paul expected, apart from the two ops standards (Q7).
+  - id: F16
+    kind: confirmation
+    text: >-
+      Blind spot: datasource-graph-analyzer writes Cypher from Python (exporters/cypher_exporter.py and
+      utils/term_ingester.py) and imports no Neo4j library, so no trigger selects neo4j for it. Every other
+      repo with Cypher text in Python is matched.
+  - id: F17
+    kind: confirmation
+    text: >-
+      llm-stack is on the ops base, has three Python files and no pyproject.toml, and would get eight
+      Python standards, the always-loaded delegation and parsed-log rules among them.
 checks:
   - id: C1
     text: >-

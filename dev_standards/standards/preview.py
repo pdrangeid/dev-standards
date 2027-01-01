@@ -1,6 +1,5 @@
 """Preview which standards a repo has and which its files bring into play."""
 
-import logging
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -10,8 +9,6 @@ from dev_standards.standards.models import StandardsError
 from dev_standards.standards.render import select_standards
 from dev_standards.standards.triggers import match_repo
 from dev_standards.workspace.models import RepoTarget, load_target
-
-logger = logging.getLogger(__name__)
 
 
 class State(StrEnum):

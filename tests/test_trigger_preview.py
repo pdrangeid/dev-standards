@@ -4,12 +4,12 @@ import json
 import subprocess
 
 import pytest
-from dev_standards.standards.preview import State, preview_repo
 from typer.testing import CliRunner
 
 from dev_standards.main import app
 from dev_standards.standards.library import default_root
 from dev_standards.standards.models import StandardsError
+from dev_standards.standards.preview import State, preview_repo
 
 ROOT = default_root()
 CONFIG = """\
