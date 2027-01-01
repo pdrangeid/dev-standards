@@ -667,6 +667,19 @@ findings:
       logging.setLevel does not exist (python-cli), and %f is printed literally as a date format
       (logging-contract). Under python -m, __name__ in main.py is __main__, which breaks rule 1 of the logging
       contract; lifeos-jobwatch already works around it.
+  - id: F21
+    kind: confirmation
+    text: >-
+      A third review on the corrected standards (37 entries, run-3.md) still finds pairs in standards that
+      spread. Two come from the fixes themselves: loops that change hosts do not ask for a check per host, and
+      the warning for skipped entries clashes with the DEBUG level for LLM pre-filters. Confirmed apart from
+      that: apoc.map.fromPairs takes pairs, not a flat list (APOC manual), and the jobwatch parser rejects a
+      logger name with a hyphen, which ops-shell allows for a script name.
+  - id: F22
+    kind: confirmation
+    text: >-
+      In copies, generate with the configs of D30 gives both repos the expected standards and no drift after it.
+      The dry run on 18 repos still removes no standard. lifeos-hostops is on a feature branch.
 checks:
   - id: C1
     text: >-
