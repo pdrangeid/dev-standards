@@ -5,9 +5,8 @@ Tier: **Mandatory**, except where a rule or heading is marked otherwise.
 
 ## Branches and promotion
 
-- One branch per feature. `main` is stable, `develop` is integration, and all active
-  work happens on `feature/*` branches.
-- Agents may commit freely on `feature/*` and `develop`.
+- One branch per feature. `main` is stable and `develop` is integration. Work happens on
+  `feature/*` branches. `develop` takes merges, plus small session or docs commits.
 - Merging or pushing to `main` is always a deliberate human action. An agent never does
   it and is never asked to.
 - Use `--no-ff` merges to preserve branch history.

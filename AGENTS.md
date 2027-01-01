@@ -82,9 +82,9 @@ These hold for every agent and every task. The detailed standards add to them.
 
 ### Branches and promotion gates
 
-- `main` is stable, `develop` is integration, and all active work happens on `feature/*`.
-- You may commit on `feature/*` and `develop`. Never merge or push to `main`: that is
-  always a deliberate human action.
+- `main` is stable and `develop` is integration. Work happens on `feature/*` branches.
+  `develop` takes merges, plus small session or docs commits.
+- Never merge or push to `main`: that is always a deliberate human action.
 - Merge with `--no-ff`. Commit before ending a session.
 
 ### Parsed logs

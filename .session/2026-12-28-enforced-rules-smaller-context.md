@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-28-enforced-rules-smaller-context
 title: Enforce rules with tools, then take them out of the context
-status: active
+status: superseded
 status_reason: null
 created: 2026-12-28
 repos:
@@ -104,7 +104,16 @@ runs:
       First half of Instruction 3: standards/rules.yaml lists every rule with its id and owner, for
       Paul's review. Nothing reads the file yet, and no standard has changed.
     commits: []
-outcome: null
+  - date: 2027-01-01
+    surface: claude-code-cli@cranston-llm
+    summary: >-
+      Closed. The work goes on in four parts, starting with
+      dev-standards/2026-12-29-rule-triggers-and-rollout. Instructions 1 and 2 and the rule list of
+      Instruction 3 are done. C2-C5 move to the later parts.
+    commits: []
+outcome:
+  status: partial
+  note: C1 passes. C2-C5 are taken over by the four parts named in the new session.
 decisions:
   - id: D1
     text: >-
@@ -288,16 +297,20 @@ checks:
     result: pass
   - id: C2
     text: Every rule has an id and an owner, and standards lint fails without them
-    result: pending
+    result: not_run
+    reason: Taken over by the four parts that follow this session.
   - id: C3
     text: A commit with a new violation is stopped, and one in a file with only old violations is not
-    result: pending
+    result: not_run
+    reason: Taken over by the four parts that follow this session.
   - id: C4
     text: The contradiction report finds F3 and F4 in the standards as they were on 2026-12-28
-    result: pending
+    result: not_run
+    reason: Taken over by the four parts that follow this session.
   - id: C5
     text: The replay with trimmed rules is not worse in hidden tests or new violations
-    result: pending
+    result: not_run
+    reason: Taken over by the four parts that follow this session.
 debt: []
 blockers: []
 produced: []

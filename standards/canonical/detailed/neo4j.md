@@ -23,19 +23,15 @@ capability detection, and ConnectionContext.
 
 ### Adding the dependency
 
-In `pyproject.toml`:
+In `pyproject.toml`, a plain dependency with its path under `[tool.uv.sources]`:
 ```toml
 [project]
 dependencies = [
-    "lifeos-neo4j @ file://../../packages/lifeos-neo4j",
-    # adjust relative path based on project location
+    "lifeos-neo4j",
 ]
-```
 
-For projects outside the lifeos monorepo structure, use an absolute path
-or a git reference once lifeos-neo4j is published:
-```toml
-"lifeos-neo4j @ git+https://github.com/pdrangeid/lifeos-neo4j@main"
+[tool.uv.sources]
+lifeos-neo4j = { path = "../lifeos-neo4j", editable = true }
 ```
 
 ### Public API
@@ -109,7 +105,8 @@ load_dotenv()
   ON MATCH SET n.modifiedEpochMillis = now, n.modifiedDatetime = datetime(now)
   SET n.property = 'value';
   ```
-- All string values escaped via `_escape()` — never f-string raw user data directly into Cypher
+- Pass values as parameters — never f-string raw user data into Cypher. Use the project's
+  escape helper only where literal values are required
 - Timestamps: use `datetime('ISO8601_STRING')` format, UTC by default
 - Ensure consistant timestamps (by generating in python when practical - or top of cypher if inline) avoid generated transactionally (unless context demands granularity)
 - Use `IF NOT EXISTS` on all `CREATE CONSTRAINT` and `CREATE INDEX` statements
@@ -199,7 +196,7 @@ load_dotenv()
 ## What NOT to Do (Neo4j)
 
 - **Don't** use `CREATE` for nodes that may already exist — always `MERGE`
-- **Don't** f-string user data directly into Cypher — always use `_escape()`
+- **Don't** f-string user data directly into Cypher — pass it as a parameter
 - **Don't** generate timestamps inside loops — pass session timestamp at construction time
 - **Don't** run constraint files out of order — `01_constraints.cypher` must always run first
 - **Don't** use `CALL () {}` at the top level of a query

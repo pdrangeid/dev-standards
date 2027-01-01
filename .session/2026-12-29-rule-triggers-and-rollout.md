@@ -2,7 +2,7 @@
 schema_version: 1
 id: 2026-12-29-rule-triggers-and-rollout
 title: Rule registry, file triggers and an add-only rollout (part a of four)
-status: draft
+status: active
 status_reason: null
 created: 2026-12-29
 repos:
@@ -109,7 +109,10 @@ Placements, best first:
 | `agents-md` | Judgement that is always needed | No |
 
 `review` is added to the planning session's list, because the old `review` owner had no successor there.
-A `planned` rule keeps its prose. Trimming itself waits for part d.
+`live` means that it works without an agent having to start it (D10). A check that exists but that
+nothing runs is `planned`, with `exists: true`. A rule that `repeats` another has no placement of its own
+and takes that of the original. `text` holds the opening words only, and finds the full rule in the
+standard (D19). A `planned` rule keeps its prose. Trimming itself waits for part d.
 
 ### Trigger (new required key in `StandardMeta`, which rejects unknown keys)
 
@@ -131,9 +134,12 @@ Starting point, to be corrected with the preview:
 | `python-cli` | imports `typer`, `argparse`, `click`; dependency `typer` |
 | `logging-contract` | same as `python-logging` |
 | `ops-shell` | paths `**/*.sh`, and files with an `sh` or `bash` shebang |
-| `neo4j` | as in the example above |
-| `llm` | imports and dependencies of LLM clients, plus whatever `lifeos-harness` really uses (Instruction 5) |
-| `git-workflow`, `session-management`, `documentation-currency`, bootstrap standards | `always` |
+| `neo4j`, and bootstrap `graph-write-policy` | as in the example above |
+| `llm` | imports and dependencies `openai`, `anthropic`, `ollama`, `litellm`, `httpx` (D21). `lifeos-harness` keeps it by hand |
+| bootstrap `delegation` | same as the detailed `delegation` |
+| bootstrap `parsed-logs` | same as `logging-contract` |
+| bootstrap `live-host-safety` | `manual`, with `infra-ops` |
+| `git-workflow`, `session-management`, `documentation-currency`, and the other bootstrap standards | `always` |
 | `ops-project`, `infra-ops`, `ast-analyzer`, `live-exporter`, `manifest-analyzer` | `manual` |
 
 ### Matching rules
@@ -175,7 +181,7 @@ standards:
 ```sh
 dev-standards standards triggers <repo>...          # read-only preview: standard, reason, file, has it now?
 dev-standards standards triggers <repo>... --json
-dev-standards rules --for <file>...                 # rules for these files, plain text
+dev-standards rules --for <file>...                 # full rule text, read from the standards
 dev-standards rules --for <file>... --json
 ```
 
@@ -241,7 +247,13 @@ Technical Debt:
 ## Ledger
 
 ```yaml session-ledger
-runs: []
+runs:
+  - date: 2027-01-01
+    surface: claude-code-cli@cranston-llm
+    summary: >-
+      Checked the plan against the branch and the repos, made five corrections (D18-D22), and did
+      Instructions 1, 2, 3 and 5. Converted rules.yaml (Instruction 4).
+    commits: []
 outcome: null
 decisions:
   - id: D1
@@ -342,6 +354,42 @@ decisions:
       approvals have a workflow. Several recent tasks lack one.
     status: accepted
     origin: user
+  - id: D18
+    text: >-
+      A bootstrap standard has the same trigger as the detailed standard it belongs to. Only the ones
+      without a base or module are always.
+    status: accepted
+    origin: agent
+    signoff: true
+  - id: D19
+    text: >-
+      rules.yaml keeps the opening words of a rule. rules --for reads the full text from the standard, so the
+      wording stays in one place.
+    status: accepted
+    origin: agent
+    signoff: true
+  - id: D20
+    text: >-
+      A repeat points to its original and takes its placement from there. Agent-specific standards are
+      exempt from C8.
+    status: accepted
+    origin: agent
+    signoff: true
+  - id: D21
+    text: >-
+      The llm trigger is the SDKs plus httpx. lifeos-harness keeps the llm module by hand.
+    status: accepted
+    origin: agent
+    signoff: true
+  - id: D22
+    text: >-
+      The old session's Q4 and Q5 need no new decision. live-exporter is settled by D14, the other two
+      single-project standards wait for part d. Of its conflicts, F12 is settled by D16 and the dependency
+      form of F14 by Instruction 3. F13 and the version pins of F14 wait for part d.
+    status: accepted
+    origin: agent
+    signoff: true
+    answers: ["#Q4"]
 questions:
   - id: Q1
     text: >-
@@ -363,7 +411,7 @@ questions:
     required_before: Instruction 11
   - id: Q4
     text: Which open questions does the old session have on the local branch, and do they still apply?
-    status: open
+    status: resolved
     required_before: Instruction 4
   - id: Q5
     text: Should instructions and rule examples become Gherkin scenarios? Look at it again in part c.
@@ -423,14 +471,36 @@ findings:
     text: >-
       AGENTS.md already lists the detailed standards a repo has in a "Read before" table and does not load
       them. The gap is the standards a repo does not have, so no second index is needed.
+  - id: F7
+    kind: confirmation
+    text: >-
+      lifeos-harness imports no HTTP or LLM library. It asks TabbyAPI through urllib which model is loaded,
+      and starts OpenCode or another program in a container, which makes the model calls. No import can show that.
+  - id: F8
+    kind: confirmation
+    text: >-
+      Five repos import httpx (control-plane-graph, lifeos-embeddings, lifeos-ingestor, lifeos-schemata,
+      lifeos-synaptex), and all five call a model. lifeos-embeddings only gets embeddings. In
+      control-plane-graph some files use httpx for GitHub and Slack, so rules --for will give the llm rules
+      for those files too.
+  - id: F9
+    kind: confirmation
+    text: >-
+      All six repos that depend on lifeos-neo4j take it from tool.uv.sources with ../lifeos-neo4j,
+      editable. neo4j.md now shows that form (F5).
+  - id: F10
+    kind: premise_invalid
+    text: >-
+      The table with all bootstrap standards as always would have sent the graph, live-host, delegation and
+      parsed-log rules to every repo. Corrected by D18.
 checks:
   - id: C1
     text: >-
-      Every rule outside a retiring standard has an id, a placement and a status, and standards lint fails
-      without them
+      Every rule outside the unlisted standards has an id, and a placement and status or the rule it repeats.
+      standards lint fails without them
     result: pending
   - id: C2
-    text: The preview finds the 8 known gaps, lifeos-harness for llm, and Paul's answers for three repos
+    text: The preview finds the 8 known gaps, the httpx callers of F8, and Paul's answers for three repos
     result: pending
   - id: C3
     text: Paul has read every match in the repos without known gaps, and no false one is left
@@ -448,7 +518,7 @@ checks:
     text: rules --for gives the same rules as the preview for the same file, also for a path that does not exist yet
     result: pending
   - id: C8
-    text: The resolver, rules.yaml and rules --for name no agent runtime, checked by a test
+    text: The resolver, rules.yaml and rules --for name no agent runtime outside agent-specific standards, checked by a test
     result: pending
 debt:
   - id: T1
