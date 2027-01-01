@@ -10,6 +10,7 @@ base: python
 order: 50
 summary: Repository layout, config.py and .env rules, error handling and required docs.
 read_when: Creating modules, reading configuration, handling errors or writing project docs
+trigger: {paths: ["**/*.py", "pyproject.toml"]}
 ---
 # Python project structure, configuration and errors
 

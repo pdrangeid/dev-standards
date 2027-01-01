@@ -10,6 +10,7 @@ module: llm
 order: 130
 summary: Two-pass pipelines, chunking, LLM config and defensive JSON extraction.
 read_when: Writing code that calls an LLM
+trigger: {imports: [openai, anthropic, ollama, litellm, httpx], dependencies: [openai, anthropic, ollama, litellm, httpx]}
 ---
 # LLM pipelines
 

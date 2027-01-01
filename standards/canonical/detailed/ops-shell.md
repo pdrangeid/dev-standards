@@ -10,6 +10,7 @@ base: ops
 order: 60
 summary: Bash conventions, shellcheck, dry runs, idempotency, output streams and errors.
 read_when: Writing or changing a shell script or ops helper
+trigger: {paths: ["**/*.sh"], shebangs: [sh, bash]}
 ---
 # Shell scripts and ops tooling
 

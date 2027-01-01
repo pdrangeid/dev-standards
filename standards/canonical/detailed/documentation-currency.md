@@ -9,6 +9,7 @@ load_mode: on-demand
 order: 80
 summary: When README.md and ARCHITECTURE.md must be brought up to date, and what to check.
 read_when: A module, command, flag, config key or data flow starts working or changes
+trigger: always
 ---
 # Documentation currency
 

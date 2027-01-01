@@ -8,6 +8,7 @@ section: principles
 base: python
 order: 15
 summary: Which code goes to the local model through lifeos-harness, and which does not.
+trigger: {paths: ["**/*.py", "pyproject.toml"]}
 ---
 - You plan, write the task and its tests, and review. The local model writes the code: hand
   it over with `lifeos-harness delegate`. Read the delegation standard (section 4) first.

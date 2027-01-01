@@ -8,6 +8,7 @@ section: principles
 module: infra-ops
 order: 50
 summary: The limits on changing real machines and networks.
+trigger: manual
 ---
 - Read-only inspection runs freely. Before any command that changes a live host, say what
   it changes and how to undo it, and wait for a yes.

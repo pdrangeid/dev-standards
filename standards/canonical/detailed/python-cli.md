@@ -10,6 +10,7 @@ base: python
 order: 20
 summary: Typer app layout, the --debug flag, console output and status emoji.
 read_when: Adding or changing a CLI command
+trigger: {imports: [typer, argparse, click], dependencies: [typer]}
 ---
 # Python CLI conventions
 

@@ -9,6 +9,7 @@ load_mode: on-demand
 order: 100
 summary: Session file format, ledger keys, ADR rules, and the start and close procedures.
 read_when: Starting, updating or closing a session file, or writing an ADR
+trigger: always
 ---
 # Session files, ledger and ADRs
 

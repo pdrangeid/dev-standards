@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+
 from dev_standards.standards.models import Standard, StandardMeta
 from dev_standards.standards.triggers import match_files
 
@@ -96,3 +97,14 @@ def test_dependency_forms(tmp_path, dep):
     assert reasons(tmp_path, trigger, ["pyproject.toml"]) == ["dependency neo4j"]
     assert reasons(tmp_path, trigger, ["other.toml"]) == []
     assert reasons(tmp_path, {"dependencies": ["neo"]}, ["pyproject.toml"]) == []
+
+
+def test_python_file_with_a_byte_order_mark(tmp_path):
+    (tmp_path / "a.py").write_bytes(b"\xef\xbb\xbfimport neo4j\n")
+    assert reasons(tmp_path, {"imports": ["neo4j"]}, ["a.py"]) == ["import neo4j"]
+
+
+def test_syntax_warnings_of_other_code_stay_quiet(tmp_path, recwarn):
+    (tmp_path / "a.py").write_text('import neo4j\nx = "\\d"\n')
+    assert reasons(tmp_path, {"imports": ["neo4j"]}, ["a.py"]) == ["import neo4j"]
+    assert not recwarn.list

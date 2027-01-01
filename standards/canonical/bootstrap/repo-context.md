@@ -7,6 +7,7 @@ load_mode: bootstrap
 section: context-loading
 order: 10
 summary: Inspect the architecture, conventions and active session before modifying a repo.
+trigger: always
 ---
 Before you modify any file:
 

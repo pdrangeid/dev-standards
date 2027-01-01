@@ -11,6 +11,7 @@ order: 120
 summary: Change safety, backups, lockout prevention, privilege, DNS and verification on live
   hosts.
 read_when: Running any command against a live host or network device
+trigger: manual
 ---
 # Infrastructure operations
 

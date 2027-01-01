@@ -9,6 +9,7 @@ load_mode: on-demand
 order: 90
 summary: Branch roles, promotion gates, merge style and tagging.
 read_when: Branching, merging, tagging or pushing
+trigger: always
 ---
 # Git workflow and base prohibitions
 

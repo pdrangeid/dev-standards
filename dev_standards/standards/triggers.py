@@ -5,8 +5,10 @@ import logging
 import re
 import subprocess
 import tomllib
+import warnings
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -39,6 +41,7 @@ class Match:
     file: str | None
 
 
+@lru_cache
 def _glob_to_regex(pattern: str) -> re.Pattern[str]:
     """Compile a trigger glob into a case-sensitive full-match regex."""
     parts: list[str] = []
@@ -71,7 +74,11 @@ def _matches(pattern: str, path: str) -> bool:
 def _import_names(source: str) -> set[str]:
     """Absolute module names a Python source imports, by parsing it."""
     names: set[str] = set()
-    for node in ast.walk(ast.parse(source)):
+    with warnings.catch_warnings():
+        # An invalid escape in somebody's string is not ours to report.
+        warnings.simplefilter("ignore", SyntaxWarning)
+        tree = ast.parse(source)
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 names.add(alias.name)
@@ -168,7 +175,7 @@ class _Facts:
     def _read(self) -> str | None:
         """Whole text of the file, None if it is missing or unreadable."""
         try:
-            return self._path.read_text(encoding="utf-8")
+            return self._path.read_text(encoding="utf-8-sig")
         except FileNotFoundError:
             pass
         except OSError as exc:

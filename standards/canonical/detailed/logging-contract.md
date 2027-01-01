@@ -10,6 +10,7 @@ base: python
 order: 40
 summary: Five machine-parse rules for any tool whose log another tool reads.
 read_when: Changing logs, run summaries or package names of a scheduled or parsed tool
+trigger: {paths: ["**/*.py", "pyproject.toml"]}
 ---
 # Logging contract between tools
 

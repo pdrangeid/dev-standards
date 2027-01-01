@@ -10,6 +10,7 @@ base: python
 order: 10
 summary: Python version, formatter, linter, test layout, uv usage and dependency pinning.
 read_when: Writing or changing Python code, dependencies or pyproject.toml
+trigger: {paths: ["**/*.py", "pyproject.toml"]}
 ---
 # Python language, packaging and dependencies
 

@@ -10,6 +10,7 @@ module: ast-analyzer
 order: 140
 summary: Two-pass analysis, entity IDs, node and relationship vocabulary, output envelope.
 read_when: Changing codebase-graph-analyzer extraction or output
+trigger: manual
 ---
 # Codebase graph analyzer (AST)
 

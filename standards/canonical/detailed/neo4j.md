@@ -11,6 +11,7 @@ order: 110
 summary: lifeos-neo4j connections, idempotent MERGE patterns, CALL {} rules, APOC and schema
   governance.
 read_when: Writing Cypher, or any code that connects to Neo4j
+trigger: {paths: ["**/*.cypher", "**/*.cql"], imports: [neo4j, lifeos_neo4j], dependencies: [neo4j, lifeos-neo4j]}
 ---
 # Neo4j and Cypher
 

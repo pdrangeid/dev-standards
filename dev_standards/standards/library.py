@@ -115,6 +115,8 @@ def _lint_one(std: Standard, root: Path) -> list[str]:
     problems = []
     if std.meta.load_mode is not _DIRS[folder]:
         problems.append(f"{rel}: {folder}/ needs load_mode {_DIRS[folder].value}")
+    if std.meta.trigger is None:
+        problems.append(f"{rel}: no trigger (always, manual, or a mapping)")
     in_agent_dir = folder == "agent-specific"
     if (std.meta.classification is Classification.agent_specific) != in_agent_dir:
         problems.append(
