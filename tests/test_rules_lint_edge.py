@@ -25,7 +25,9 @@ def edit(root, change):
     return lint_rules(root, load_library(root))
 
 
-@pytest.mark.parametrize("text", ["", "- a\n", "a: [", "schema_version: 2\nrules: {}\n"])
+@pytest.mark.parametrize(
+    "text", ["", "- a\n", "a: [", "schema_version: 2\nrules: {}\n"]
+)
 def test_unusable_file(lib, text):
     (lib / "rules.yaml").write_text(text)
     with pytest.raises(StandardsError, match="rules.yaml"):
@@ -57,7 +59,10 @@ def test_duplicate_id_in_two_standards_is_reported_once(lib):
 
 def test_text_found_twice(lib):
     path = lib / "canonical/bootstrap/branch-promotion.md"
-    path.write_text(path.read_text() + "\n- Merge with `--no-ff`. Commit before\n  ending a session.\n")
+    path.write_text(
+        path.read_text()
+        + "\n- Merge with `--no-ff`. Commit before\n  ending a session.\n"
+    )
     (problem,) = lint_rules(lib, load_library(lib))
     assert "merge-no-ff" in problem and "found 2 times" in problem
 
@@ -75,3 +80,9 @@ def test_an_unloadable_standard_hides_the_rule_checks(lib):
     (lib / "canonical/detailed/llm.md").write_text("no frontmatter\n")
     problems = lint_library(lib)
     assert len(problems) == 1 and "llm.md" in problems[0]
+
+
+def test_file_that_is_not_utf8_is_reported(lib):
+    (lib / "rules.yaml").write_bytes(b"schema_version: 1 # \xff\n")
+    (problem,) = lint_rules(lib, load_library(lib))
+    assert problem.startswith("rules.yaml")

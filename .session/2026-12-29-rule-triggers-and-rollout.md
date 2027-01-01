@@ -253,8 +253,9 @@ runs:
     summary: >-
       Checked the plan against the branch and the repos, made five corrections (D18-D22), and did
       Instructions 1, 2, 3 and 5. Converted rules.yaml (Instruction 4)
-      and delegated its lint (task dev-standards-rules-lint). Built the rule explorer for Instruction 6.
-    commits: [dev-standards@54140a3, dev-standards@a06149e]
+      and delegated its lint (task dev-standards-rules-lint: ready for review on the first attempt, merged
+      after one correction, F13). Built the rule explorer for Instruction 6.
+    commits: [dev-standards@54140a3, dev-standards@a06149e, dev-standards@c74319e]
 outcome: null
 decisions:
   - id: D1
@@ -518,12 +519,17 @@ findings:
       Before Instruction 6 the session agent showed Paul a rough trigger preview that named 11 repos. Only
       infra-dirthaven, lifeos-collector, lifeos-core, lifeos-dashboard-builder, lifeos-envprofiler,
       lifeos-jobwatch and lifeos-neo4j are left for a blind answer. The explorer marks the others.
+  - id: F13
+    kind: bug
+    text: >-
+      The delegated lint crashed on a rules.yaml that is not UTF-8. The tests had not covered it. Fixed
+      with a test.
 checks:
   - id: C1
     text: >-
       Every rule outside the unlisted standards has an id, and a placement and status or the rule it repeats.
       standards lint fails without them
-    result: pending
+    result: pass
   - id: C2
     text: The preview finds the 8 known gaps, the httpx callers of F8, and Paul's answers for three repos
     result: pending

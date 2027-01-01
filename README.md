@@ -597,7 +597,7 @@ a Pydantic model (`dev_standards/standards/models.py`):
 
 ```sh
 # Preferred
-uv run dev-standards standards lint                  # schema, agent neutrality, tier markers
+uv run dev-standards standards lint                  # schema, agent neutrality, tier markers, rules.yaml
 uv run dev-standards standards size path/to/AGENTS.md  # warn > 18,000 bytes, exit 1 at >= 24,000
 
 # Fallback (venv activated)

@@ -106,7 +106,7 @@ def load_rules(root: Path) -> RuleBook:
     path = root / RULES_FILE
     try:
         raw = path.read_text(encoding="utf-8")
-    except OSError as e:
+    except (OSError, UnicodeDecodeError) as e:
         raise StandardsError(f"{RULES_FILE}: cannot read it in {root}: {e}") from e
     try:
         data = yaml.safe_load(raw)

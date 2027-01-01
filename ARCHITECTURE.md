@@ -95,6 +95,7 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `standards/models.py` | Standard metadata schema | Pydantic `StandardMeta`: 4-tier `classification`, `load_mode`, `base`/`module` selection; bootstrap must be mandatory and have a `section`, on-demand needs `read_when` |
 | `standards/library.py` | Load and lint the library | Folder vs. metadata, agent names in canonical text, tier markers; `resolve_library` (option → `$DEV_STANDARDS_DIR` → checkout); templates |
 | `standards/render.py` | Bootstrap renderer and size budget | Five-section body + `docs/standards/` files; warn > 18,000 bytes, fail >= 24,000 |
+| `standards/rules.py` | The rule list, `standards/rules.yaml` | Where each rule is enforced and whether that works today; opening words must match the standard exactly once; run by `lint_library` |
 | `standards/cli.py` | `standards lint/size` | Exit 1 on problems; plain `SUMMARY` log line |
 | `workspace/models.py` | Validate the config files | `Target` → `Workspace` / `RepoTarget`, exactly one file per folder. Workspace: absolute `repos_root`, optional `graph` (required when a Neo4j MCP server is listed), `standards.base` (default `python`), `graph.database` (default `neo4j`) vs. informational `graph.profile`, `allow_writes` needs `read_only: false`, repo dirs exist, pinned MCP version; `KNOWN_SERVERS` env/tool contract |
 | `workspace/migrate.py` | `migrate` | Legacy header → config; fence-aware section split; verbatim moves; clean-tree check and a scratch render before any write |
