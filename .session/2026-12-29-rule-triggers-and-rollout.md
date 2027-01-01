@@ -630,6 +630,18 @@ findings:
       F2, F3 and F4 but missed F1, and named branches as a subject without findings. So C4 failed. The prompt
       got a second pass for absolute words, and a second run on the same standards follows. That run is weaker
       evidence, because the prompt was changed after the miss.
+  - id: F19
+    kind: confirmation
+    text: >-
+      The second run (46 entries, run-2.md) found F1-F4. Each run found pairs that the other missed, so one
+      run is not enough to call a set of standards free of contradictions.
+  - id: F20
+    kind: bug
+    text: >-
+      Checked by running them: a script that ends with a bare main "$@" runs when it is sourced (ops-shell),
+      logging.setLevel does not exist (python-cli), and %f is printed literally as a date format
+      (logging-contract). Under python -m, __name__ in main.py is __main__, which breaks rule 1 of the logging
+      contract; lifeos-jobwatch already works around it.
 checks:
   - id: C1
     text: >-
@@ -645,7 +657,7 @@ checks:
   - id: C4
     text: The contradiction report finds F1-F4 without being told about them
     result: fail
-    reason: The first run found F2, F3 and F4, and missed F1 (F18). A second run with a changed prompt is pending.
+    reason: The first run found F2, F3 and F4, and missed F1 (F18). The second run found all four, but only after the prompt was changed because of the miss (F19).
   - id: C5
     text: No standard that reaches a new repo contradicts another standard that repo has
     result: pending
