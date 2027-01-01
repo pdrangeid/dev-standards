@@ -8,6 +8,7 @@ from dev_standards.project.cli import project_app
 from dev_standards.refresh.cli import refresh_app
 from dev_standards.registry.cli import registry_app
 from dev_standards.standards.cli import standards_app
+from dev_standards.standards.rules_cli import rules
 from dev_standards.workspace.cli import workspace_app
 from dev_standards.workspace.generate import generate
 from dev_standards.workspace.migrate import migrate
@@ -19,6 +20,7 @@ app.add_typer(project_app, name="project")
 app.add_typer(standards_app, name="standards")
 app.add_typer(refresh_app, name="refresh")
 app.command("generate")(generate)
+app.command("rules")(rules)
 app.command("validate")(validate)
 app.command("migrate")(migrate)
 console = Console()
