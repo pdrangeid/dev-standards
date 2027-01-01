@@ -5,6 +5,7 @@ from collections.abc import Collection
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -52,6 +53,29 @@ class Section(StrEnum):
     session_protocol = "session-protocol"
 
 
+class Trigger(BaseModel):
+    """Which files bring a standard into play. Unknown keys are rejected."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    paths: list[str] = []
+    imports: list[str] = []
+    shebangs: list[str] = []
+    dependencies: list[str] = []
+
+    @model_validator(mode="after")
+    def _has_entries(self) -> "Trigger":
+        entries = [*self.paths, *self.imports, *self.shebangs, *self.dependencies]
+        if not entries:
+            raise ValueError(
+                "at least one of paths, imports, shebangs, dependencies is needed"
+            )
+        for entry in entries:
+            if not entry.strip():
+                raise ValueError("entries must not be empty")
+        return self
+
+
 class StandardMeta(BaseModel):
     """Validated frontmatter. Unknown keys are rejected."""
 
@@ -69,6 +93,7 @@ class StandardMeta(BaseModel):
     module: str | None = None
     section: Section | None = None  # bootstrap only
     read_when: str | None = None  # on-demand only: completes "Read before ..."
+    trigger: Trigger | Literal["always", "manual"] | None = None
 
     @field_validator("summary", "read_when")
     @classmethod
