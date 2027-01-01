@@ -96,7 +96,7 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `standards/library.py` | Load and lint the library | Folder vs. metadata, agent names in canonical text, tier markers; `resolve_library` (option → `$DEV_STANDARDS_DIR` → checkout); templates |
 | `standards/render.py` | Bootstrap renderer and size budget | Five-section body + `docs/standards/` files; warn > 18,000 bytes, fail >= 24,000 |
 | `standards/rules.py` | The rule list, `standards/rules.yaml` | Where each rule is enforced and whether that works today; opening words must match the standard exactly once; run by `lint_library` |
-| `standards/triggers.py` | Resolver: files in, matching standards out | The `trigger` of each standard (paths, imports, shebangs, dependencies, `always`, `manual`); names no agent runtime; not used by `generate` yet |
+| `standards/triggers.py` | Resolver: files in, matching standards out | The `trigger` of each standard (paths, imports, shebangs, dependencies, `always`, `manual`); names no agent runtime |
 | `standards/preview.py` | What a repo has against what its files ask for | Behind `standards triggers`; writes nothing |
 | `standards/cli.py` | `standards lint/size/triggers` | Exit 1 on problems; plain `SUMMARY` log line |
 | `workspace/models.py` | Validate the config files | `Target` → `Workspace` / `RepoTarget`, exactly one file per folder. Workspace: absolute `repos_root`, optional `graph` (required when a Neo4j MCP server is listed), `standards.base` (default `python`), `graph.database` (default `neo4j`) vs. informational `graph.profile`, `allow_writes` needs `read_only: false`, repo dirs exist, pinned MCP version; `KNOWN_SERVERS` env/tool contract |
@@ -108,6 +108,7 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `workspace/manifest.py` | `.dev-standards-manifest.json` | Relative paths, source hashes and output hashes; paths outside the workspace rejected |
 | `workspace/generate.py` | `generate [--agents] [--check]` | Shared by `workspace render/check`; `.mcp.json` portability, size budget, capability gaps; plain `SUMMARY` log line |
 | `workspace/registry.py` | Repo descriptions | `<repo>_registry.yaml` then aggregate `registry.yaml`, field `purpose` |
+| `workspace/selection.py` | Which standards a target gets | Config (base, modules) plus the matches of the repo's tracked files, minus `standards.exclude`; the one selector behind `generate`, `--check`, `refresh` and `validate`; a folder without `.git` only follows its config |
 | `workspace/render.py` | Desired-state engine | Plan without writes; marker-region merge; agent files from the adapters; stale files and drift causes from the manifest; `.session/` scaffold (templates owned, ADR index + archive create-only); plan → apply / diff; `docs/standards/` and a create-only `docs/STATUS.md` |
 | `workspace/cli.py` | `workspace new/render/check` | `new` validates first, then `create_workspace`: git init on `main`, render, commit, check out `develop` |
 | `project/cli.py` | `project new` | Validates arguments; plan pass (dry run) then confirmation for GitHub / hub / existing-workspace changes (`--yes` skips); run pass stops at the first failed step; plain `SUMMARY` log line |

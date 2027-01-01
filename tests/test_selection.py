@@ -10,7 +10,12 @@ from dev_standards.standards.library import default_root
 from dev_standards.standards.models import StandardsError
 from dev_standards.standards.preview import State, preview_repo
 from dev_standards.workspace.models import Standards, load_target
-from dev_standards.workspace.render import apply_plan, diff_plan, plan_render
+from dev_standards.workspace.render import (
+    apply_plan,
+    diff_plan,
+    drift_of,
+    plan_render,
+)
 from dev_standards.workspace.selection import chosen_standards, repo_matches
 
 ROOT = default_root()
@@ -139,3 +144,38 @@ def test_preview_shows_an_excluded_standard(repo):
     rows = {r.standard: r for r in preview_repo(ROOT, repo({"x.sh": "a\n"}, EXCLUDE))}
     row = rows["std-ops-shell"]
     assert (row.state, row.file) == (State.excluded, "x.sh")
+
+
+def drift(root):
+    ws = load_target(root)
+    plan = plan_render(ws, root, ROOT)
+    return {d.path: d for d in drift_of(ws, root, ROOT, plan)}
+
+
+def test_drift_names_the_file_that_brings_a_standard_in(repo):
+    root = repo({"a.py": "x = 1\n"})
+    generate(root)
+    add(root, {"run.sh": "echo\n"})
+    cause = drift(root)[SHELL].cause
+    assert "the repo's files bring it in: path **/*.sh matches run.sh" in cause
+    assert "ops-shell.md" in cause
+    (root / "docs/standards/python-cli.md").unlink()
+    assert "bring it in" not in drift(root)["docs/standards/python-cli.md"].cause
+
+
+def test_a_deleted_file_was_not_just_brought_in(repo):
+    root = repo({"run.sh": "echo\n"})
+    generate(root)
+    (root / SHELL).unlink()
+    assert drift(root)[SHELL].cause.startswith("deleted since the last generate")
+
+
+def test_a_standard_that_nothing_selects_any_more_is_deleted(repo):
+    root = repo({"run.sh": "echo\n"})
+    generate(root)
+    subprocess.run(["git", "rm", "-qf", "run.sh"], cwd=root, check=True)
+    found = drift(root)[SHELL]
+    assert found.kind == "stale" and "the repo's files" in found.cause
+    assert SHELL in generate(root)
+    assert not (root / SHELL).exists()
+    assert (root / "docs/standards/python-cli.md").exists()

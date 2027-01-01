@@ -20,7 +20,7 @@ from dev_standards.workspace.models import (
     WorkspaceError,
     load_target,
 )
-from dev_standards.workspace.render import Drift, diff_plan, plan_render
+from dev_standards.workspace.render import Drift, drift_of, plan_render
 from dev_standards.workspace.selection import chosen_standards
 
 from .models import CheckResult, CheckStatus, EnvironmentReport
@@ -223,7 +223,7 @@ def _sync(
     ``reported`` lists missing files that another check already failed on.
     """
     try:
-        drift = diff_plan(root, plan_render(ws, root, library))
+        drift = drift_of(ws, root, library, plan_render(ws, root, library))
     except WorkspaceError as e:
         return [_check("sync", FAIL, f"Cannot compare with {ws.config_name}: {e}")]
 

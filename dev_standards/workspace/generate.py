@@ -21,7 +21,7 @@ from dev_standards.standards.models import StandardsError
 from dev_standards.standards.render import FAIL_BYTES, WARN_BYTES, size_status
 
 from .models import RepoTarget, Workspace, WorkspaceError, load_target
-from .render import apply_plan, diff_plan, plan_render
+from .render import apply_plan, drift_of, plan_render
 
 logger = logging.getLogger(__name__)
 console = Console()
@@ -173,7 +173,7 @@ def run_check(
     """Report drift and exit 1 if there is any. Never writes."""
     try:
         ws, root, selected, plan = compile_target(path, agents, standards_dir)
-        drift = diff_plan(root, plan)
+        drift = drift_of(ws, root, library_dir(standards_dir), plan)
     except WorkspaceError as e:
         raise fail(e) from e
     for d in drift:

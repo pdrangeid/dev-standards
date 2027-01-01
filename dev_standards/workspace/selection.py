@@ -63,3 +63,25 @@ def chosen_standards(
         )
     wanted = ({s.meta.id for s in config} | {m.standard_id for m in matches}) - excluded
     return [s for s in standards if s.meta.id in wanted]
+
+
+def file_reasons(
+    ws: Workspace | RepoTarget, root: Path, library: Path
+) -> dict[str, str]:
+    """Output path -> why, for each standard that only the repo's files bring in."""
+    config = {
+        s.meta.id
+        for s in select_standards(
+            library,
+            scope=ws.scope,
+            base=ws.standards.base,
+            modules=ws.standards.modules,
+            agents=ws.agents.enabled,
+        )
+    }
+    paths = {s.meta.id: s.output_path for s in load_library(library)}
+    return {
+        paths[m.standard_id]: f"{m.reason} matches {m.file}" if m.file else m.reason
+        for m in repo_matches(ws, root, library)
+        if m.standard_id not in config
+    }

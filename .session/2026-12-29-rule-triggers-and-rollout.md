@@ -258,6 +258,9 @@ runs:
       Instruction 7: dev-standards-trigger-resolver was handed back unwritten (the model spent one turn of
       23,558 tokens and stopped), so it was split. trigger-paths passed at once, trigger-contents on the second
       attempt, trigger-preview at once. Ran the preview on 18 repos (Instruction 8).
+      Instructions 9 and 10: two contradiction reviews and the baseline. Instruction 11: trigger-selection passed
+      at once; the cause that names the file was written by the agent, being smaller than its task text. A dry run
+      on 18 repos removes no standard.
     commits: [dev-standards@54140a3, dev-standards@a06149e, dev-standards@c74319e]
 outcome: null
 decisions:
