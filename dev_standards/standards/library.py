@@ -14,6 +14,7 @@ import yaml
 from pydantic import ValidationError
 
 from .models import Classification, LoadMode, Standard, StandardMeta, StandardsError
+from .rules import lint_rules
 
 logger = logging.getLogger(__name__)
 
@@ -150,4 +151,8 @@ def lint_library(root: Path) -> list[str]:
             if key in seen:
                 problems.append(f"duplicate {attr} {key}: {seen[key]} and {std.path}")
             seen[key] = std.path
+    if len(loaded) == len(standard_files(root)):
+        # Only with every standard loaded: a standard that failed to load would
+        # otherwise be reported as an unknown standard.
+        problems += lint_rules(root, loaded)
     return problems
