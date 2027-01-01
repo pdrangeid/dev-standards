@@ -48,7 +48,8 @@ see the agent-specific standard for that runtime.
   loaded at startup via a dedicated `config.py` module
 - Never load config inline in business logic — always via `config.py`
 - `config.py` is the only module that reads `.env` and YAML —
-  everything else receives config as parameters
+  everything else receives config as parameters. Two exceptions: a test `conftest.py` may call
+  `load_dotenv()`, and a shared library such as `lifeos-neo4j` reads its own profile file
 - Config should be loaded once at startup and passed down —
   not re-read on every function call
 

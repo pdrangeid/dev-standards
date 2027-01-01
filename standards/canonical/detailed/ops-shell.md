@@ -39,7 +39,7 @@ trigger: {paths: ["**/*.sh"], shebangs: [sh, bash]}
 - Every script opens with a header comment: one-line purpose, `Usage:`, flags, and
   what it changes. It also answers `-h` / `--help` with the same text.
 - Quote every expansion (`"$var"`, `"$@"`). Use `[[ … ]]` for tests in bash.
-  Declare function variables `local`.
+  Declare function variables `local` in bash; plain `sh` does not guarantee it.
 - Put logic in functions, and call `main` only when the script is executed. Then a test can
   source it without running it. End a bash script with:
   ```bash
@@ -66,7 +66,8 @@ trigger: {paths: ["**/*.sh"], shebangs: [sh, bash]}
 - Status emoji for human-facing output: `✅` success, `🔍` discovery / scanning,
   `⚠️` warning, `❌` failure. _(recommended)_
 - Scheduled scripts (cron, systemd timers) log one line per event, as
-  `YYYY-MM-DD HH:MM:SS [LEVEL] <script>: <message>`, with `LEVEL` one of `INFO`,
+  `YYYY-MM-DD HH:MM:SS [LEVEL] <script>: <message>`. Write `<script>` with underscores, such
+  as `nightly_backup`: the log parser rejects a hyphen. Use `LEVEL` one of `INFO`,
   `WARNING`, `ERROR`. `WARNING` means degraded but the run continues, and `ERROR`
   means a unit of work failed. Each run ends with one `SUMMARY key=value …` line
   carrying its counts and status.
@@ -78,6 +79,7 @@ trigger: {paths: ["**/*.sh"], shebangs: [sh, bash]}
   variables, reachable host) and fail before changing anything.
 - A loop that only reads, or whose items do not affect each other, goes on after a failure:
   record it, continue, and report every failure at the end with a non-zero exit.
-- A loop that changes hosts stops at the first failure. Report which hosts were changed,
+- A loop that changes hosts checks each host before it goes on to the next, and stops at the
+  first failure. Report which hosts were changed,
   which one failed and which were not reached, and exit non-zero.
 - Retry only operations that are safe to repeat, with a bounded count and a delay.

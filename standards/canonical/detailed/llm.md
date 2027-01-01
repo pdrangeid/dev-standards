@@ -164,8 +164,8 @@ def get_chunk_params(cfg: dict, section: str) -> dict:
         )
         pass1_chunk_size = pass2_chunk_size = int(old_chunk)
     else:
-        pass1_chunk_size = int(pass1_raw or 25)
-        pass2_chunk_size = int(pass2_raw or 12)
+        pass1_chunk_size = int(25 if pass1_raw is None else pass1_raw)
+        pass2_chunk_size = int(12 if pass2_raw is None else pass2_raw)
 
     MIN_CHUNK = 10
     for label, val in (("pass1_chunk_size", pass1_chunk_size), ("pass2_chunk_size", pass2_chunk_size)):

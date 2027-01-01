@@ -24,6 +24,6 @@ trigger: {paths: ["**/*.py", "pyproject.toml"]}
 - `logger.info()` for significant discoveries and milestones
 - `logger.debug()` for detail-level tracing, and for a fallback that loses nothing
 - `logger.warning()` for entries skipped on purpose, a fallback that loses data, unresolved
-  references, non-fatal issues
+  references, non-fatal issues. Routine filtering by design is no skipped entry: log it at `debug`
 - `logger.error()` for failures, also when the run goes on without the failed record — always include context: `f"Failed to process {item}: {e}"`
 - Never use `print()` for logging — use rich console for user output, logger for diagnostics

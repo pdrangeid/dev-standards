@@ -148,8 +148,8 @@ load_dotenv()
 - Never invent new relationship types ad hoc — define them explicitly before use
 - Relationship type names: `SCREAMING_SNAKE_CASE`, verb-phrase describing direction
   (e.g. `HAS_COLUMN`, `BELONGS_TO`, `LEARNED_DURING`)
-- Document all relationship types used by a project in its `ARCHITECTURE.md` or `AGENTS.md`
-- Document all node labels used by a project in its `ARCHITECTURE.md` or `AGENTS.md`
+- Document all relationship types used by a project in its `ARCHITECTURE.md`
+- Document all node labels used by a project in its `ARCHITECTURE.md`
 
 ## APOC Conventions
 
@@ -187,9 +187,9 @@ load_dotenv()
 
 ### Data Structures
 - Dynamic property names are not supported in literal maps — use `apoc.map.fromPairs()`
-  with alternating key-value pairs:
+  with a list of pairs:
   ```cypher
-  apoc.map.fromPairs([key1, val1, key2, val2])
+  apoc.map.fromPairs([[key1, val1], [key2, val2]])
   ```
 - Maps cannot be stored directly as node properties — encode as JSON strings and
   parse at runtime:
@@ -207,7 +207,7 @@ load_dotenv()
 - **Don't** MERGE on nullable properties — use a reduced stable key set
 - **Don't** use `exists(n.prop)` on a property — use `n.prop IS NOT NULL` / `n.prop IS NULL`
 - **Don't** store maps as node properties — encode as JSON strings
-- **Don't** add new relationship types or node labels without documenting them in its `ARCHITECTURE.md` or `AGENTS.md`
+- **Don't** add new relationship types or node labels without documenting them in its `ARCHITECTURE.md`
 - **Don't** implement your own `get_driver()` or profile loader — import from lifeos-neo4j
 - **Don't** hardcode Neo4j URIs or credentials anywhere — always profiles + .env
 - **Don't** call `detect_capabilities()` inside `get_context()` — capability

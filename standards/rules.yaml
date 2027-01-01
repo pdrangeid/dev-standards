@@ -357,7 +357,7 @@ rules:
     - {id: shell-no-secret-log, repeats: no-secrets, text: "Never log a secret. Mask tokens and passwords even at debug"}
     - {id: preconditions-first, placement: review, status: planned, text: "Check preconditions up front (required commands with `command"}
     - {id: loop-continue, repeats: one-bad-record, text: "A loop that only reads, or whose items do not affect each other,"}
-    - {id: loop-stop-on-change, placement: review, status: planned, text: "A loop that changes hosts stops at the first failure."}
+    - {id: loop-stop-on-change, placement: review, status: planned, text: "A loop that changes hosts checks each host before it goes on"}
     - {id: bounded-retry, placement: review, status: planned, text: "Retry only operations that are safe to repeat, with a bounded"}
 
   std-llm:

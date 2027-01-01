@@ -476,6 +476,13 @@ decisions:
       error counts in lifeos-jobwatch when repos adopt it.
     status: accepted
     origin: user
+  - id: D35
+    text: >-
+      Paul approved nine more fixes from the third review (F21), the merge and push of develop, and the update of
+      codebase-graph-analyzer and llm-stack on local feature branches. He reviews those two before the rest.
+      lifeos-hostops waits until its feature branch is merged. The other pairs go to part d.
+    status: accepted
+    origin: user
 questions:
   - id: Q1
     text: >-
@@ -698,7 +705,10 @@ checks:
     reason: The first run found F2, F3 and F4, and missed F1 (F18). The second run found all four, but only after the prompt was changed because of the miss (F19).
   - id: C5
     text: No standard that reaches a new repo contradicts another standard that repo has
-    result: pending
+    result: fail
+    reason: >-
+      The confirmed pairs that would mislead an agent are fixed (D33, D35). Minor pairs in the third report are
+      left for part d, such as when to ask before updating docs and the missing lower bound in an example.
   - id: C6
     text: After the rollout every repo still has every standard it had in the baseline
     result: pending
