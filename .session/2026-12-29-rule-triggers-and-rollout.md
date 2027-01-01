@@ -421,6 +421,36 @@ decisions:
       extension.
     status: accepted
     origin: agent
+  - id: D27
+    text: >-
+      Paul accepts the preview table of F15, lifeos-embeddings and its llm standard included. The two ops
+      standards stay out of the repos of D25.
+    status: accepted
+    origin: user
+    answers: ["#Q7"]
+  - id: D28
+    text: Delegation stays in each repo in this part. Where it belongs is looked at again in part c.
+    status: accepted
+    origin: user
+    answers: ["#Q8"]
+  - id: D29
+    text: >-
+      Template wording: never edit the copy in a repo; to change the template, edit its source in dev-standards.
+    status: accepted
+    origin: user
+    answers: ["#Q9"]
+  - id: D30
+    text: >-
+      datasource-graph-analyzer gets the neo4j module by hand. llm-stack gets python-tooling, python-cli,
+      python-logging, logging-contract and parsed-logs, and excludes python-project and both delegation
+      standards.
+    status: accepted
+    origin: user
+    answers: ["#Q10", "#Q11"]
+  - id: D31
+    text: Paul accepts the 15 rules that changed group in the conversion (F11), with D29 as the one change.
+    status: accepted
+    origin: user
 questions:
   - id: Q1
     text: >-
@@ -457,31 +487,31 @@ questions:
     text: >-
       Should ops-project and ops-shell reach the repos in D25? Recommended: no. ops-project describes a repo
       of hosts and runbooks and competes with python-project. lifeos-envprofiler has no shell script.
-    status: open
+    status: resolved
     required_before: Instruction 8
   - id: Q8
     text: >-
       Should delegation be settled in a layer above the repo, such as a router or the workspace, instead of in
       each repo? Recommended: keep it in the repo in this part, because a session can start in a repo alone,
       and look at it again in part c.
-    status: open
+    status: resolved
     required_before: Instruction 13
   - id: Q9
     text: >-
       Paul wants an exemption from "never edit the template" for governance sessions. Recommended wording: the
       _template.md in a repo is a generated copy. To change the template, edit its source in dev-standards.
-    status: open
+    status: resolved
     required_before: Instruction 13
   - id: Q10
     text: >-
       Should datasource-graph-analyzer get the neo4j module by hand (F16)? Recommended: yes.
-    status: open
+    status: resolved
     required_before: Instruction 11
   - id: Q11
     text: >-
       What should llm-stack get (F17)? Recommended: python-tooling, python-cli, python-logging, logging-contract
       and parsed-logs, and an exclude for python-project and both delegation standards.
-    status: open
+    status: resolved
     required_before: Instruction 11
 findings:
   - id: F1
@@ -601,10 +631,10 @@ checks:
     result: pass
   - id: C2
     text: The preview finds the 8 known gaps, the httpx callers of F8, and Paul's answers for three repos
-    result: pending
+    result: pass
   - id: C3
     text: Paul has read every match in the repos without known gaps, and no false one is left
-    result: pending
+    result: pass
   - id: C4
     text: The contradiction report finds F1-F4 without being told about them
     result: pending

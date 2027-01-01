@@ -217,7 +217,7 @@ rules:
     - {id: start-ask-session, repeats: read-active-session, text: "If no session file exists, ask the user if there's a session to"}
     - {id: during-ledger, repeats: ledger-as-you-go, text: "Record decisions, questions, findings, checks, debt and"}
     - {id: during-constraint, repeats: surface-constraints, text: "If a constraint or out-of-scope boundary is hit, surface it"}
-    - {id: template-unchanged, placement: check, status: live, check: "generate --check", exists: true, text: "Do not modify `_template.md` — copy it, rename it, then edit"}
+    - {id: template-unchanged, placement: check, status: live, check: "generate --check", exists: true, text: "Never edit the `_template.md` in a repo: it is a generated copy."}
     - {id: close-steps, repeats: close-ledger, text: "Close the ledger: fill this run's `summary` and `commits`, set"}
     - {id: close-promote, repeats: offer-adr, text: "Identify any decisions that should be promoted to an ADR"}
     - {id: close-offer-adr, repeats: offer-adr, text: "Offer to write them: each durable decision gets a new numbered"}

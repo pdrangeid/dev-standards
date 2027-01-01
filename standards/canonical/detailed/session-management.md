@@ -119,7 +119,8 @@ their in-chat instructions.
   block as they happen, with the next free ID of each kind (legacy files: append to
   `## Decisions Made This Session`)
 - If a constraint or out-of-scope boundary is hit, surface it explicitly rather than silently working around it
-- Do not modify `_template.md` — copy it, rename it, then edit the copy
+- Never edit the `_template.md` in a repo: it is a generated copy. To change the template,
+  edit its source in dev-standards. For a session, copy it, rename it, then edit that file
 
 ## Closing a Session
 

@@ -10,8 +10,8 @@ summary: What every session records at start, during work, and at close.
 trigger: always
 ---
 Session files are `.session/YYYY-MM-DD-topic.md`, copied from `.session/_template.md`
-(never edit the template). Read the session management standard (section 4) before you
-create, update or close one.
+(never edit that copy: the template's source is in dev-standards). Read the session
+management standard (section 4) before you create, update or close one.
 
 - **Start:** set the file's `status: active` and add a `runs` entry.
 - **During:** record decisions, questions, findings, checks, debt and blockers in the

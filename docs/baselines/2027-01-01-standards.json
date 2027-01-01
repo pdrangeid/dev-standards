@@ -1,0 +1,334 @@
+{
+ "date": "2027-01-01",
+ "dev_standards_develop": "8b68fbe8f3aaf40379b4f0bd02bf4e31b48f889c",
+ "note": "Sizes in bytes before triggers select standards (session 2026-12-29-rule-triggers-and-rollout, Instruction 10).",
+ "repos": {
+  "codebase-graph-analyzer": {
+   "commit": "a25269a0c2b04476f98fce5374d81ce6cdf6fa27",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 15677,
+   "standards": {
+    "ast-analyzer": 7959,
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "control-plane-graph": {
+   "commit": "b5bd52f428a31cbec9b5376c263c56c6102db75c",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 11376,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "datasource-graph-analyzer": {
+   "commit": "01e1fda3b25e290f41f6ed74821588f2c2c87660",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 7816,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "dev-standards": {
+   "commit": "8b68fbe8f3aaf40379b4f0bd02bf4e31b48f889c",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 10004,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "infra-dirthaven": {
+   "commit": "b60ad6ae44795576c01f1114e291767a0260da33",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 6843,
+   "standards": {
+    "claude": 915,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "infra-ops": 5255,
+    "ops-project": 2629,
+    "ops-shell": 3518,
+    "session-management": 9393
+   }
+  },
+  "lifeos-collector": {
+   "commit": "6aef0d169797b2283c7bc282b11e196db0e9116a",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 11604,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-core": {
+   "commit": "d6a185b696fe0e1b92d5dda821179d1dd13e0a73",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 10852,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "neo4j": 9800,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-dashboard-builder": {
+   "commit": "2c90cda549fbeb2d9070e8b624fa768621a76714",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 12925,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "neo4j": 9800,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-embeddings": {
+   "commit": "1b94bd0ad071885ed1716a357ed2732c9365f8df",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 8926,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-envprofiler": {
+   "commit": "93eb140843009a599a833488d4e04858f8d6c877",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 12614,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-harness": {
+   "commit": "4c1c0fc187ca8674c2a5b7ec98cf96094a5346c7",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 8797,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "llm": 16339,
+    "logging-contract": 2472,
+    "neo4j": 9800,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-hostops": {
+   "commit": "bb5c5736b79c3ed413610d2dbfa96c0b6aefdbf3",
+   "branch": "feature/ubuntu-privileged-capture",
+   "dirty": false,
+   "agents_md": 14424,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-ingestor": {
+   "commit": "851fbf30d0c63c58c1742e332ca4e3265a8a52a9",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 16559,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "neo4j": 9800,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-jobwatch": {
+   "commit": "19f0a8392efa106d0f3e9ccb6214a775e11ae6f1",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 13498,
+   "standards": {
+    "claude": 915,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "neo4j": 9800,
+    "python-cli": 989,
+    "python-logging": 748,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-neo4j": {
+   "commit": "33f5d4f7ec0b0ae97b28b53c0c4ae916af70421a",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 11810,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "neo4j": 9800,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-schemata": {
+   "commit": "02a05b58e9d4a1f1dbe954480d28f26631c8a3a1",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 16184,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "neo4j": 9800,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "lifeos-synaptex": {
+   "commit": "c4f8f6961c6508602b570dd3e9939976d31ba128",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 15419,
+   "standards": {
+    "claude": 915,
+    "delegation": 4775,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "logging-contract": 2472,
+    "neo4j": 9800,
+    "python-cli": 989,
+    "python-logging": 807,
+    "python-project": 3030,
+    "python-tooling": 1629,
+    "session-management": 9393
+   }
+  },
+  "llm-stack": {
+   "commit": "fa08605019ffd3fd7460b088f170aead490e8f49",
+   "branch": "develop",
+   "dirty": false,
+   "agents_md": 8513,
+   "standards": {
+    "claude": 915,
+    "documentation-currency": 1383,
+    "git-workflow": 1242,
+    "infra-ops": 5255,
+    "ops-project": 2629,
+    "ops-shell": 3518,
+    "session-management": 9393
+   }
+  }
+ }
+}
