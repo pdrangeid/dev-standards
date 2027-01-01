@@ -98,6 +98,7 @@ models.py ──export──▶ schemas/*.v1.schema.json ──▶ external cons
 | `standards/rules.py` | The rule list, `standards/rules.yaml` | Where each rule is enforced and whether that works today; opening words must match the standard exactly once; run by `lint_library` |
 | `standards/triggers.py` | Resolver: files in, matching standards out | The `trigger` of each standard (paths, imports, shebangs, dependencies, `always`, `manual`); names no agent runtime |
 | `standards/preview.py` | What a repo has against what its files ask for | Behind `standards triggers`; writes nothing |
+| `standards/rules_for.py`, `rule_text.py`, `rules_cli.py` | `rules --for`: the rules of a file, in full text | Same resolver as `generate`; the wording is cut out of the standard, `rules.yaml` only holds the opening words; honors `standards.exclude`; a repeated rule is printed once |
 | `standards/cli.py` | `standards lint/size/triggers` | Exit 1 on problems; plain `SUMMARY` log line |
 | `workspace/models.py` | Validate the config files | `Target` → `Workspace` / `RepoTarget`, exactly one file per folder. Workspace: absolute `repos_root`, optional `graph` (required when a Neo4j MCP server is listed), `standards.base` (default `python`), `graph.database` (default `neo4j`) vs. informational `graph.profile`, `allow_writes` needs `read_only: false`, repo dirs exist, pinned MCP version; `KNOWN_SERVERS` env/tool contract |
 | `workspace/migrate.py` | `migrate` | Legacy header → config; fence-aware section split; verbatim moves; clean-tree check and a scratch render before any write |

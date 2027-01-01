@@ -130,7 +130,14 @@ def test_shared_rule_code_names_no_agent():
     """Rules, triggers and their list serve every runtime alike (session D1)."""
     names = re.compile(r"claude|antigravity|\bagy\b|copilot|gemini|codex", re.I)
     package = ROOT.parent / "dev_standards/standards"
-    for name in ("rules.py", "triggers.py"):
+    for name in (
+        "rules.py",
+        "triggers.py",
+        "rule_text.py",
+        "rules_for.py",
+        "rules_cli.py",
+        "preview.py",
+    ):
         assert not names.search((package / name).read_text()), name
     book = yaml.safe_load((ROOT / "rules.yaml").read_text())["rules"]
     for standard, rules in book.items():

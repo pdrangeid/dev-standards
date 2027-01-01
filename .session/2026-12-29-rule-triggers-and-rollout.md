@@ -261,6 +261,7 @@ runs:
       Instructions 9 and 10: two contradiction reviews and the baseline. Instruction 11: trigger-selection passed
       at once; the cause that names the file was written by the agent, being smaller than its task text. A dry run
       on 18 repos removes no standard.
+      Instruction 12: dev-standards-rule-text and dev-standards-rules-for both passed at once.
     commits: [dev-standards@54140a3, dev-standards@a06149e, dev-standards@c74319e]
 outcome: null
 decisions:
@@ -454,6 +455,12 @@ decisions:
     text: Paul accepts the 15 rules that changed group in the conversion (F11), with D29 as the one change.
     status: accepted
     origin: user
+  - id: D32
+    text: >-
+      rules --for names the standards that always apply and prints them only with --all. It prints a rule that
+      several standards repeat once, and leaves out what the repo excludes.
+    status: proposed
+    origin: agent
 questions:
   - id: Q1
     text: >-
@@ -669,10 +676,12 @@ checks:
     result: pending
   - id: C7
     text: rules --for gives the same rules as the preview for the same file, also for a path that does not exist yet
-    result: pending
+    observed: 215 existing and new files in 18 repos, no difference from the resolver
+    result: pass
   - id: C8
     text: The resolver, rules.yaml and rules --for name no agent runtime outside agent-specific standards, checked by a test
-    result: pending
+    observed: tests/test_standards.py::test_shared_rule_code_names_no_agent
+    result: pass
 debt:
   - id: T1
     text: >-

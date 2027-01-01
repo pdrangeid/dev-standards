@@ -73,6 +73,7 @@ rules:
     - {id: skim-adrs, placement: agents-md, status: live, text: "Skim `.session/specs/adr/index.md` if it exists. Open only the"}
     - {id: read-architecture, placement: agents-md, status: live, text: "Read `ARCHITECTURE.md` of the repo you are about to change, if"}
     - {id: read-matching-standards, placement: agents-md, status: live, text: "Read every detailed standard whose \"Read before\" entry (section"}
+    - {id: rules-for-new-kind, placement: agents-md, status: live, text: "Before you add a kind of file that this repo does not have yet"}
     - {id: confirm-goal, placement: agents-md, status: live, text: "Confirm your understanding of the goal and constraints before"}
 
   std-session-protocol:

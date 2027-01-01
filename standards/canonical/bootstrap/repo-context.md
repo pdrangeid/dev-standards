@@ -25,4 +25,6 @@ Before you modify any file:
    task, and skip superseded ones.
 6. Read `ARCHITECTURE.md` of the repo you are about to change, if it has one.
 7. Read every detailed standard whose "Read before" entry (section 4) matches the task.
+   Before you add a kind of file that this repo does not have yet, also run
+   `dev-standards rules --for <file>`: it prints the rules for that file.
 8. Confirm your understanding of the goal and constraints before you start.
