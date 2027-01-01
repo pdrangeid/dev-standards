@@ -252,8 +252,9 @@ runs:
     surface: claude-code-cli@cranston-llm
     summary: >-
       Checked the plan against the branch and the repos, made five corrections (D18-D22), and did
-      Instructions 1, 2, 3 and 5. Converted rules.yaml (Instruction 4).
-    commits: []
+      Instructions 1, 2, 3 and 5. Converted rules.yaml (Instruction 4)
+      and delegated its lint (task dev-standards-rules-lint). Built the rule explorer for Instruction 6.
+    commits: [dev-standards@54140a3, dev-standards@a06149e]
 outcome: null
 decisions:
   - id: D1
@@ -390,6 +391,18 @@ decisions:
     origin: agent
     signoff: true
     answers: ["#Q4"]
+  - id: D23
+    text: >-
+      Paul gives the expected answers of Instruction 6, and feedback on rule governance, in a rule explorer
+      page. It is private to Paul and has its own small database.
+    status: accepted
+    origin: user
+  - id: D24
+    text: >-
+      The source of the page is in tools/rule-explorer. The page only collects feedback. A change is made in
+      the repo and recorded here, so the repo stays the source of truth.
+    status: proposed
+    origin: agent
 questions:
   - id: Q1
     text: >-
@@ -493,6 +506,18 @@ findings:
     text: >-
       The table with all bootstrap standards as always would have sent the graph, live-host, delegation and
       parsed-log rules to every repo. Corrected by D18.
+  - id: F11
+    kind: confirmation
+    text: >-
+      After the conversion 11 of 228 rules are enforced by something that runs without an agent starting it.
+      For 14 more the check exists, but nothing runs it. 52 checks are still to be built. 15 rules changed
+      group, 14 of them to planned for that reason, and black and shfmt to auto-fix (black is in both).
+  - id: F12
+    kind: drift
+    text: >-
+      Before Instruction 6 the session agent showed Paul a rough trigger preview that named 11 repos. Only
+      infra-dirthaven, lifeos-collector, lifeos-core, lifeos-dashboard-builder, lifeos-envprofiler,
+      lifeos-jobwatch and lifeos-neo4j are left for a blind answer. The explorer marks the others.
 checks:
   - id: C1
     text: >-
