@@ -117,7 +117,7 @@ standard (D19). A `planned` rule keeps its prose. Trimming itself waits for part
 ### Trigger (new required key in `StandardMeta`, which rejects unknown keys)
 
 ```yaml
-trigger:                      # any one match is enough
+trigger:                      # any one match is enough; the fourth key is shebangs: [sh, bash]
   paths: ["**/*.cypher", "**/*.cql"]
   imports: [neo4j, lifeos_neo4j]
   dependencies: [neo4j, lifeos-neo4j]
@@ -404,6 +404,20 @@ decisions:
       the repo and recorded here, so the repo stays the source of truth.
     status: proposed
     origin: agent
+  - id: D25
+    text: >-
+      Paul's expected answers, given on 2027-01-01 before any preview existed. All three repos:
+      python-tooling, python-project, python-cli, python-logging, logging-contract, delegation, ops-project,
+      documentation-currency, git-workflow and session-management. lifeos-core also neo4j.
+      lifeos-envprofiler also ops-shell. lifeos-collector nothing more. None of them gets llm.
+    status: accepted
+    origin: user
+  - id: D26
+    text: >-
+      A trigger has a fourth key, shebangs, because a path pattern cannot select a script without an
+      extension.
+    status: accepted
+    origin: agent
 questions:
   - id: Q1
     text: >-
@@ -436,6 +450,25 @@ questions:
       escape helper only where literal values are required. The full rule and its check stay in part c.
     status: resolved
     required_before: Instruction 9
+  - id: Q7
+    text: >-
+      Should ops-project and ops-shell reach the repos in D25? Recommended: no. ops-project describes a repo
+      of hosts and runbooks and competes with python-project. lifeos-envprofiler has no shell script.
+    status: open
+    required_before: Instruction 8
+  - id: Q8
+    text: >-
+      Should delegation be settled in a layer above the repo, such as a router or the workspace, instead of in
+      each repo? Recommended: keep it in the repo in this part, because a session can start in a repo alone,
+      and look at it again in part c.
+    status: open
+    required_before: Instruction 13
+  - id: Q9
+    text: >-
+      Paul wants an exemption from "never edit the template" for governance sessions. Recommended wording: the
+      _template.md in a repo is a generated copy. To change the template, edit its source in dev-standards.
+    status: open
+    required_before: Instruction 13
 findings:
   - id: F1
     kind: drift
