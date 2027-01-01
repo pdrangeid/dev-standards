@@ -4,10 +4,11 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from pydantic import ValidationError
+
 from dev_standards.standards.library import default_root, load_library
 from dev_standards.standards.models import Standard, StandardMeta, StandardsError
 from dev_standards.standards.triggers import Match, match_files, match_repo
-from pydantic import ValidationError
 
 META = {
     "title": "X",
