@@ -461,6 +461,21 @@ decisions:
       several standards repeat once, and leaves out what the repo excludes.
     status: proposed
     origin: agent
+  - id: D33
+    text: >-
+      Paul approved the contradiction fixes in ops-shell, python-cli, python-logging, python-project,
+      logging-contract, llm and neo4j. The Cypher facts were checked in the current Neo4j manual: a statement may
+      start with WITH, CALL () may be a first clause, datetime() takes {epochMillis: n}, and IS NOT NULL is the
+      check for a property. All other pairs in the two reports wait for part d.
+    status: accepted
+    origin: user
+  - id: D34
+    text: >-
+      A loop that changes hosts stops at the first failure; one that only reads goes on. An entry skipped on
+      purpose is a WARNING, a failed record is an ERROR, a fallback that loses nothing is DEBUG. This can raise
+      error counts in lifeos-jobwatch when repos adopt it.
+    status: accepted
+    origin: user
 questions:
   - id: Q1
     text: >-

@@ -40,8 +40,13 @@ trigger: {paths: ["**/*.sh"], shebangs: [sh, bash]}
   what it changes. It also answers `-h` / `--help` with the same text.
 - Quote every expansion (`"$var"`, `"$@"`). Use `[[ … ]]` for tests in bash.
   Declare function variables `local`.
-- Put logic in functions and end with `main "$@"`, so the script can be sourced in
-  tests without running.
+- Put logic in functions, and call `main` only when the script is executed. Then a test can
+  source it without running it. End a bash script with:
+  ```bash
+  if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+      main "$@"
+  fi
+  ```
 - Anything that changes a host takes `--dry-run`. A dry run prints each command it
   would run and changes nothing.
 - Scripts are idempotent: a second run with the same inputs changes nothing and
@@ -71,6 +76,8 @@ trigger: {paths: ["**/*.sh"], shebangs: [sh, bash]}
 
 - Check preconditions up front (required commands with `command -v`, required
   variables, reachable host) and fail before changing anything.
-- In a loop over hosts or items, one failure must not abort the rest: record it,
-  continue, and report every failure at the end with a non-zero exit.
+- A loop that only reads, or whose items do not affect each other, goes on after a failure:
+  record it, continue, and report every failure at the end with a non-zero exit.
+- A loop that changes hosts stops at the first failure. Report which hosts were changed,
+  which one failed and which were not reached, and exit non-zero.
 - Retry only operations that are safe to repeat, with a bounded count and a delay.

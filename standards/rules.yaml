@@ -143,27 +143,28 @@ rules:
     - {id: git-docs-drift, repeats: docs-true, text: "**Don't** let `README.md` or `ARCHITECTURE.md` drift from what"}
 
   std-logging-contract:
-    - {id: logger-package-name, placement: check, status: planned, check: "verify: getLogger with a literal name", exists: false, text: "**Root logger name equals the distribution package name, with"}
+    - {id: logger-package-name, placement: check, status: planned, check: "verify: getLogger names a package other than its own", exists: false, text: "**Root logger name equals the distribution package name, with"}
     - {id: job-wrapper, placement: check, status: planned, check: "verify: crontab template lines use the wrapper", exists: false, text: "**Every scheduled job runs under the `run_uv_script.sh`"}
     - {id: log-level-meaning, placement: review, status: planned, text: "**Level semantics.** `WARNING` = degraded but the run"}
-    - {id: log-timestamp-format, placement: check, status: planned, check: "a test in each scheduled tool", exists: false, text: "**Timestamp format is `%Y-%m-%d %H:%M:%S,%f`, host-local**,"}
+    - {id: log-timestamp-format, placement: check, status: planned, check: "a test in each scheduled tool", exists: false, text: "**Timestamp format is that of `%(asctime)s` without a `datefmt`**"}
     - {id: contract-summary-line, repeats: summary-line, text: "**Any rich summary table must be accompanied by a plain log"}
 
   std-python-cli:
     - {id: one-typer-app, placement: review, status: planned, text: "One `typer.Typer()` app per project, in `main.py`"}
     - {id: command-verbs, placement: review, status: planned, text: "Commands should be named for their action (verbs: `run`,"}
-    - {id: debug-flag, placement: check, status: planned, check: "verify: every Typer command has --debug", exists: false, text: "Use `--debug` flag on all commands; wire it to"}
+    - {id: debug-flag, placement: check, status: planned, check: "verify: every Typer command has --debug", exists: false, text: "Use `--debug` flag on all commands; it sets the root"}
     - {id: rich-not-print, placement: check, status: planned, check: "ruff T20", exists: false, text: "Use `rich` console for all user-facing output — not bare"}
     - {id: project-scripts, placement: check, status: planned, check: "verify: Typer app in project.scripts", exists: false, text: "Register all commands in `pyproject.toml` under"}
     - {id: status-emoji, placement: on-demand, status: live, text: "Emoji status indicators in console output _(recommended)_:"}
 
   std-python-logging:
     - {id: logger-name, repeats: logger-package-name, text: "Use `logging.getLogger(__name__)` at module level, and use that"}
+    - {id: logger-name-in-main, repeats: logger-package-name, text: "In `main.py` write the name out:"}
     - {id: debug-level, repeats: debug-flag, text: "`--debug` flag sets `logging.DEBUG`; default is `logging.INFO`"}
     - {id: level-info, repeats: log-level-meaning, text: "`logger.info()` for significant discoveries and milestones"}
-    - {id: level-debug, repeats: log-level-meaning, text: "`logger.debug()` for detail-level tracing and fallback logic"}
-    - {id: level-warning, repeats: log-level-meaning, text: "`logger.warning()` for skipped entries, unresolved references,"}
-    - {id: error-context, placement: review, status: planned, text: "`logger.error()` for failures — always include context:"}
+    - {id: level-debug, repeats: log-level-meaning, text: "`logger.debug()` for detail-level tracing, and for a fallback"}
+    - {id: level-warning, repeats: log-level-meaning, text: "`logger.warning()` for entries skipped on purpose, a fallback"}
+    - {id: error-context, placement: review, status: planned, text: "`logger.error()` for failures, also when the run goes on"}
     - {id: no-print, repeats: rich-not-print, text: "Never use `print()` for logging — use rich console for user"}
 
   std-python-project:
@@ -246,24 +247,23 @@ rules:
     - {id: conftest-dotenv, placement: check, status: planned, check: "conftest and skipif in each repo", exists: true, text: "`conftest.py` must call `load_dotenv()` before collection to"}
     - {id: cypher-merge, repeats: idempotent-writes, text: "All MERGE statements must be **idempotent** — use `MERGE`,"}
     - {id: cypher-escape, repeats: no-raw-cypher-values, text: "Pass values as parameters — never f-string raw user data into"}
-    - {id: cypher-datetime, placement: review, status: planned, text: "Timestamps: use `datetime('ISO8601_STRING')` format, UTC by"}
+    - {id: cypher-datetime, placement: review, status: planned, text: "Timestamps are UTC. Make a datetime from an ISO string"}
     - {id: cypher-one-timestamp, placement: review, status: planned, text: "Ensure consistant timestamps (by generating in python when"}
     - {id: schema-if-not-exists, placement: check, status: planned, check: "verify: Cypher check", exists: false, text: "Use `IF NOT EXISTS` on all `CREATE CONSTRAINT` and `CREATE"}
     - {id: on-create-on-match, placement: review, status: planned, text: "Use `ON CREATE SET` / `ON MATCH SET` to separate immutable and"}
     - {id: with-after-merge, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "Always use `WITH` between `MERGE` → `MATCH` transitions to"}
     - {id: carry-with-variables, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "When using multiple `WITH` clauses inside a subquery, carry"}
     - {id: node-timestamps, placement: review, status: planned, text: "All nodes should contain `createdEpochMillis` and"}
-    - {id: no-exists-property, placement: check, status: planned, check: "verify: Cypher check", exists: false, text: "Use `IS NULL` instead of `exists(n.prop)` — `exists()` is"}
+    - {id: no-exists-property, placement: check, status: planned, check: "verify: Cypher check", exists: false, text: "Use `n.prop IS NOT NULL` instead of `exists(n.prop)`"}
     - {id: parameterized-false, placement: on-demand, status: live, text: "If `\"parameterized\": false` is present in the request, use"}
     - {id: merge-stable-key, placement: review, status: planned, text: "Never MERGE on nullable or optional properties — use a reduced"}
     - {id: no-triple-quotes, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "When setting string properties, do not use Python-style triple"}
     - {id: cypher-output-fenced, placement: on-demand, status: live, text: "When Cypher is the requested output, wrap it in triple"}
-    - {id: no-top-level-call, placement: check, status: planned, check: "verify: Cypher check", exists: false, text: "Never use `CALL () {}` at the top level — embed inside a parent"}
-    - {id: call-only-when-needed, placement: on-demand, status: live, text: "Use `CALL () {}` only when variable continuity across"}
+    - {id: call-only-when-needed, placement: on-demand, status: live, text: "Use a `CALL` subquery when part of one statement"}
     - {id: call-explicit-variables, placement: check, status: planned, check: "verify: Cypher check", exists: false, text: "Pass external variables explicitly in the call signature: `CALL"}
     - {id: call-no-semicolon, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "Semicolons are not allowed inside a `CALL () {}` block"}
     - {id: call-return-before-order, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "After `CALL () {procedure} YIELD ...`, you must `RETURN`"}
-    - {id: no-with-after-semicolon, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "Never place a `WITH` clause immediately after a semicolon"}
+    - {id: with-after-semicolon, placement: check, status: live, check: "Neo4j rejects it", exists: true, text: "A statement may start with `WITH`, but only to define new values:"}
     - {id: cypher-no-new-types, repeats: no-invented-labels, text: "Never invent new relationship types ad hoc — define them"}
     - {id: type-naming, placement: check, status: planned, check: "verify: with no-invented-labels", exists: false, text: "Relationship type names: `SCREAMING_SNAKE_CASE`, verb-phrase"}
     - {id: document-types, repeats: no-invented-labels, text: "Document all relationship types used by a project in its"}
@@ -279,10 +279,9 @@ rules:
     - {id: dont-fstring, repeats: no-raw-cypher-values, text: "**Don't** f-string user data directly into Cypher — pass it"}
     - {id: dont-loop-timestamps, repeats: cypher-one-timestamp, text: "**Don't** generate timestamps inside loops — pass session"}
     - {id: constraints-file-first, placement: review, status: planned, text: "**Don't** run constraint files out of order —"}
-    - {id: dont-top-level-call, repeats: no-top-level-call, text: "**Don't** use `CALL () {}` at the top level of a query"}
-    - {id: dont-with-after-semicolon, repeats: no-with-after-semicolon, text: "**Don't** place a `WITH` clause immediately after a semicolon"}
+    - {id: dont-cross-semicolon, repeats: with-after-semicolon, text: "**Don't** expect a variable to survive a semicolon"}
     - {id: dont-merge-nullable, repeats: merge-stable-key, text: "**Don't** MERGE on nullable properties — use a reduced stable"}
-    - {id: dont-exists, repeats: no-exists-property, text: "**Don't** use `exists(n.prop)` — use `n.prop IS NULL` / `n.prop"}
+    - {id: dont-exists, repeats: no-exists-property, text: "**Don't** use `exists(n.prop)` on a property"}
     - {id: dont-store-maps, repeats: maps-as-json, text: "**Don't** store maps as node properties — encode as JSON strings"}
     - {id: dont-undocumented-types, repeats: no-invented-labels, text: "**Don't** add new relationship types or node labels without"}
     - {id: dont-own-driver, repeats: connect-through-lifeos-neo4j, text: "**Don't** implement your own `get_driver()` or profile loader —"}
@@ -345,7 +344,7 @@ rules:
     - {id: strict-mode, placement: check, status: planned, check: "verify: set -euo pipefail", exists: false, text: "Start every bash script with `set -euo pipefail`. A script that"}
     - {id: script-header, placement: check, status: planned, check: "verify: header comment and --help", exists: false, text: "Every script opens with a header comment: one-line purpose,"}
     - {id: quote-expansions, placement: check, status: planned, check: "shellcheck", exists: false, text: "Quote every expansion (`\"$var\"`, `\"$@\"`). Use `[[ … ]]` for"}
-    - {id: main-function, placement: check, status: planned, check: "verify: main \"$@\" at the end", exists: false, text: "Put logic in functions and end with `main \"$@\"`, so the script"}
+    - {id: main-function, placement: check, status: planned, check: "verify: main runs only when the script is executed", exists: false, text: "Put logic in functions, and call `main` only when the script is"}
     - {id: dry-run, placement: review, status: planned, text: "Anything that changes a host takes `--dry-run`. A dry run"}
     - {id: idempotent-scripts, placement: review, status: planned, text: "Scripts are idempotent: a second run with the same inputs"}
     - {id: mktemp, placement: check, status: planned, check: "verify: fixed paths in /tmp", exists: false, text: "Create temp files with `mktemp` and clean them up with `trap …"}
@@ -357,7 +356,8 @@ rules:
     - {id: shell-log-line, placement: check, status: planned, check: "a test in the scheduled scripts' repo", exists: true, text: "Scheduled scripts (cron, systemd timers) log one line per"}
     - {id: shell-no-secret-log, repeats: no-secrets, text: "Never log a secret. Mask tokens and passwords even at debug"}
     - {id: preconditions-first, placement: review, status: planned, text: "Check preconditions up front (required commands with `command"}
-    - {id: loop-continue, repeats: one-bad-record, text: "In a loop over hosts or items, one failure must not abort the"}
+    - {id: loop-continue, repeats: one-bad-record, text: "A loop that only reads, or whose items do not affect each other,"}
+    - {id: loop-stop-on-change, placement: review, status: planned, text: "A loop that changes hosts stops at the first failure."}
     - {id: bounded-retry, placement: review, status: planned, text: "Retry only operations that are safe to repeat, with a bounded"}
 
   std-llm:
@@ -371,6 +371,7 @@ rules:
     - {id: chunk-failure, repeats: one-bad-record, text: "Never let a chunk failure crash the whole run — catch at the"}
     - {id: chunk-label-in-logs, placement: review, status: planned, text: "Thread the chunk index/label through every log line inside a"}
     - {id: cap-raw-output, placement: review, status: planned, text: "Cap raw-output error logging length at `ERROR` (e.g. first 1000"}
+    - {id: llm-api-key, repeats: no-secrets, text: "An API key never stands in this file."}
     - {id: llm-config-only, repeats: no-hardcoded-values, text: "Role names (`reasoning`, `chat`, or other names as a project"}
     - {id: max-tokens, placement: review, status: planned, text: "`max_tokens` **must** always be set explicitly for"}
     - {id: key-migration, placement: on-demand, status: live, text: "When renaming a config key, read both the old and new names,"}

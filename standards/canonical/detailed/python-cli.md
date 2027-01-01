@@ -18,7 +18,7 @@ trigger: {imports: [typer, argparse, click], dependencies: [typer]}
 
 - One `typer.Typer()` app per project, in `main.py`
 - Commands should be named for their action (verbs: `run`, `export`, `analyze`, `scan`)
-- Use `--debug` flag on all commands; wire it to `logging.setLevel(logging.DEBUG)`
+- Use `--debug` flag on all commands; it sets the root logger to `logging.DEBUG`
 - Use `rich` console for all user-facing output — not bare `print()`
 - Register all commands in `pyproject.toml` under `[project.scripts]`
 - Emoji status indicators in console output _(recommended)_:
